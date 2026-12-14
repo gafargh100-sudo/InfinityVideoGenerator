@@ -58,7 +58,7 @@ function wrapText(text, maxWidth) {
   return lines;
 }
 
-function drawScene(index, progress = 0) {
+function drawScene(index, progress = 0, transition = "cut") {
   const w = canvas.width, h = canvas.height;
   ctx.fillStyle = "#07152b";
   ctx.fillRect(0, 0, w, h);
@@ -108,6 +108,13 @@ function drawScene(index, progress = 0) {
   ctx.textAlign = "right";
   ctx.fillText(String(index + 1).padStart(2, "0") + " / " + Math.max(1, scenes.length), w * .91, h * .95);
   ctx.textAlign = "left";
+  if (transition === "fade") {
+    const fade = Math.max(0, 1 - Math.min(1, progress * 6, (1 - progress) * 6));
+    if (fade > 0) {
+      ctx.fillStyle = "rgba(0,0,0," + fade + ")";
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
 }
 
 function updateCount() {
@@ -303,6 +310,7 @@ async function generateVisualFor(index, customPrompt) {
     image.src = imageUrl.startsWith("data:") ? imageUrl : imageUrl.startsWith("http") ? imageUrl : "data:image/png;base64," + imageUrl;
   });
   generatedImages.set(index, image);
+  if (window.InfinityProject) window.InfinityProject.setVisualReady(index);
   scenes = getScenes();
   clearExport();
   drawScene(index);
@@ -403,12 +411,14 @@ async function renderVideo() {
         source.connect(gain).connect(destination);
         await element.play();
       };
-      if (audioFile) await addFileTrack(audioFile, true, 0.28);
-      if (narrationAudioFile) await addFileTrack(narrationAudioFile, false, 1);
+      const musicLevel = Math.max(0, Math.min(100, Number($("musicVolume").value) || 0)) / 100;
+      const voiceLevel = Math.max(0, Math.min(100, Number($("narrationVolume").value) || 0)) / 100;
+      if (audioFile) await addFileTrack(audioFile, true, musicLevel);
+      if (narrationAudioFile) await addFileTrack(narrationAudioFile, false, voiceLevel);
 
       if ($("generatedMusic").checked) {
         const master = audioContext.createGain();
-        master.gain.value = 0.16;
+        master.gain.value = 0.16 * musicLevel;
         master.connect(destination);
         const filter = audioContext.createBiquadFilter();
         filter.type = "lowpass";
@@ -459,6 +469,7 @@ async function renderVideo() {
 
     recorder.start(1000);
     const sceneDurations = window.InfinityProject ? window.InfinityProject.getSceneDurations() : [];
+    const sceneTransitions = window.InfinityProject ? window.InfinityProject.getSceneTransitions() : [];
     const defaultDuration = Number($("duration").value) || 5;
     const frameDelay = 1000 / 30;
 
@@ -467,7 +478,7 @@ async function renderVideo() {
       const sceneStart = performance.now();
       while (performance.now() - sceneStart < secondsPerScene * 1000) {
         const progress = Math.min(1, (performance.now() - sceneStart) / (secondsPerScene * 1000));
-        drawScene(i, progress);
+        drawScene(i, progress, sceneTransitions[i] || "cut");
         $("renderStatus").textContent = "Rendering scene " + (i + 1) + " of " + scenes.length + "…";
         await new Promise(resolve => setTimeout(resolve, frameDelay));
       }
