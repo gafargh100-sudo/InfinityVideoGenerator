@@ -14,6 +14,7 @@ const generatedVisualUrls = [];
 const generatedVideos = new Map();
 let activeVideoElements = new Map();
 let agnesApiKey = "";
+let agnesReferenceImages = [];
 let lastAgnesSubmissionAt = 0;
 let movingVideoBusy = false;
 let movingVideoPreviewUrl = null;
@@ -516,6 +517,35 @@ $("videoPrompt").addEventListener("input", () => {
   }
   markProjectChanged();
 });
+$("agnesReferenceImages").addEventListener("change", async event => {
+  const files = [...(event.target.files || [])];
+  if (files.length > 5) {
+    event.target.value = "";
+    agnesReferenceImages = [];
+    $("agnesReferenceStatus").textContent = "Choose no more than five reference photos.";
+    return;
+  }
+  if (files.some(file => !file.type.startsWith("image/") || file.size > 4 * 1024 * 1024)) {
+    event.target.value = "";
+    agnesReferenceImages = [];
+    $("agnesReferenceStatus").textContent = "Use image files no larger than 4 MB each.";
+    return;
+  }
+  try {
+    agnesReferenceImages = await Promise.all(files.map(file => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error("Could not read " + file.name));
+      reader.readAsDataURL(file);
+    })));
+    $("agnesReferenceStatus").textContent = agnesReferenceImages.length
+      ? agnesReferenceImages.length + " GR GT reference photo(s) loaded in this tab only. They are not saved in the project."
+      : "No GR GT reference photos selected.";
+  } catch (error) {
+    agnesReferenceImages = [];
+    $("agnesReferenceStatus").textContent = "Reference-photo error: " + error.message;
+  }
+});
 $("agnesApiKey").addEventListener("input", event => { agnesApiKey = event.target.value.trim(); });
 $("agnesApiKey").addEventListener("change", event => { agnesApiKey = event.target.value.trim(); });
 $("clearAgnesKeyBtn").addEventListener("click", () => {
@@ -542,15 +572,23 @@ async function generateMovingClip(index, prompt) {
       "Authorization": "Bearer " + agnesApiKey,
       "Content-Type": "application/json"
     },
-    body: JSON.stringify({
-      model: "agnes-video-2.5-flash",
-      prompt,
-      seconds,
-      mode: "text",
-      size: "720P",
-      aspect_ratio: "16:9",
-      n: 1
-    })
+    body: JSON.stringify((() => {
+      const useCarReference = agnesReferenceImages.length > 0 && [0, 1, 4, 6].includes(index);
+      const referencePrompt = useCarReference
+        ? prompt + " Use " + agnesReferenceImages.map((_, imageIndex) => "<Picture " + (imageIndex + 1) + ">").join(", ") +
+          " as authoritative visual references for the exact Toyota GR GT prototype. Preserve the real prototype's visible body shape, proportions, front and rear design, lights, windows, wheels, aero details and graphite paint. Do not substitute another Toyota, GR GT3, Lexus, or generic supercar. Animate the referenced vehicle; do not redesign it. This remains AI-generated motion based on reference photos, not original Toyota documentary footage."
+        : prompt;
+      return {
+        model: "agnes-video-2.5-flash",
+        prompt: referencePrompt,
+        seconds,
+        mode: useCarReference ? "reference" : "text",
+        ...(useCarReference ? { images: agnesReferenceImages } : {}),
+        size: "720P",
+        aspect_ratio: "16:9",
+        n: 1
+      };
+    })())
   });
   const created = await createResponse.json().catch(() => ({}));
   if (!createResponse.ok) {
