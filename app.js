@@ -211,10 +211,12 @@ async function renderVideo() {
     });
 
     recorder.start(1000);
-    const secondsPerScene = Number($("duration").value) || 5;
+    const sceneDurations = window.InfinityProject ? window.InfinityProject.getSceneDurations() : [];
+    const defaultDuration = Number($("duration").value) || 5;
     const frameDelay = 1000 / 30;
 
     for (let i = 0; i < scenes.length; i++) {
+      const secondsPerScene = Number(sceneDurations[i]) || defaultDuration;
       const sceneStart = performance.now();
       while (performance.now() - sceneStart < secondsPerScene * 1000) {
         const progress = Math.min(1, (performance.now() - sceneStart) / (secondsPerScene * 1000));
