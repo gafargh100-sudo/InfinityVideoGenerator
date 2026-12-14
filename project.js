@@ -9,6 +9,7 @@
   let durations = [];
   let transitions = [];
   let visualReady = [];
+  let videoReady = [];
 
   function readScenes() {
     return script.value.split(/\n+/).map(text => text.trim()).filter(Boolean);
@@ -59,6 +60,7 @@
     durations = scenes.map((_, i) => Number(durations[i]) || Number($("duration").value) || 5);
     transitions = scenes.map((_, i) => transitions[i] === "fade" ? "fade" : "cut");
     visualReady = scenes.map((_, i) => Boolean(visualReady[i]));
+    videoReady = scenes.map((_, i) => Boolean(videoReady[i]));
 
     scenes.forEach((scene, index) => {
       const card = document.createElement("article");
@@ -69,7 +71,7 @@
       number.textContent = "SCENE " + String(index + 1).padStart(2, "0");
       const status = document.createElement("span");
       status.className = "scene-state";
-      status.textContent = visualReady[index] ? "AI visual ready" : "Visual needed";
+      status.textContent = videoReady[index] ? "AI video ready" : visualReady[index] ? "AI image ready" : "Visual needed";
       top.append(number, status);
 
       const copy = document.createElement("p");
@@ -141,6 +143,7 @@
     [durations[index], durations[target]] = [durations[target], durations[index]];
     [transitions[index], transitions[target]] = [transitions[target], transitions[index]];
     [visualReady[index], visualReady[target]] = [visualReady[target], visualReady[index]];
+    [videoReady[index], videoReady[target]] = [videoReady[target], videoReady[index]];
     script.value = scenes.join("\n");
     script.dispatchEvent(new Event("input", { bubbles: true }));
     render();
@@ -160,6 +163,7 @@
     getSceneDurations: () => durations.slice(),
     getSceneTransitions: () => transitions.slice(),
     setVisualReady: index => { visualReady[index] = true; render(); },
+    setVideoReady: index => { videoReady[index] = true; render(); },
     getTotalDuration: () => durations.reduce((sum, value) => sum + (Number(value) || 0), 0),
     render
   };
