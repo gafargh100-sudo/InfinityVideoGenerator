@@ -611,8 +611,8 @@ function visualSearchTerms(scene, index = 0) {
   ];
   return exactQueries[index] || "Toyota GR GT prototype " + String(scene || "").slice(0, 70);
 }
-async function findCommonsVisual(scene) {
-  const q = visualSearchTerms(scene);
+async function findCommonsVisual(scene, index = 0) {
+  const q = visualSearchTerms(scene, index);
   const endpoint = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" +
     encodeURIComponent(q) + "&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1200&format=json&origin=*";
   const response = await fetch(endpoint);
@@ -624,7 +624,7 @@ async function findCommonsVisual(scene) {
     const license=((m.LicenseShortName && m.LicenseShortName.value)||"").toLowerCase();
     const title=String(x.page.title || "").toLowerCase();
     const exactCar=title.includes("gr gt") && !title.includes("gr gt3") && !title.includes("supra") && !title.includes("gr86") && !title.includes("lexus");
-    const reusable=license.includes("creative commons") || license.includes("public domain") || /^cc\\b/.test(license) || license==="cc0";
+    const reusable=license.includes("creative commons") || license.includes("public domain") || /^cc\b/.test(license) || license==="cc0";
     return x.info && x.info.thumburl && exactCar && reusable;
   });
   for (const item of allowed) {
@@ -641,6 +641,7 @@ async function findCommonsVisual(scene) {
           title:item.page.title || "Untitled image",
           artist:(meta.Artist && meta.Artist.value || "Author not listed").replace(/<[^>]*>/g,"").slice(0,300),
           license:(meta.LicenseShortName && meta.LicenseShortName.value)||"Licence details on source page",
+          licenseUrl:(meta.LicenseUrl && meta.LicenseUrl.value)||"https://creativecommons.org/licenses/by-sa/4.0/",
           source:info.descriptionurl || info.url
         }
       };
