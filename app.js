@@ -12,7 +12,7 @@ let scenes = [];
 let rendering = false;
 
 function getScenes() {
-  return $("script").value.split(/\\n+/).map(s => s.trim()).filter(Boolean);
+  return $("script").value.split(/\n+/).map(s => s.trim()).filter(Boolean);
 }
 
 function dimensions() {
@@ -40,7 +40,7 @@ function setCanvas() {
 function wrapText(text, maxWidth) {
   const lines = [];
   let line = "";
-  for (const word of text.split(/\\s+/)) {
+  for (const word of text.split(/\s+/)) {
     const candidate = line ? line + " " + word : word;
     if (ctx.measureText(candidate).width > maxWidth && line) {
       lines.push(line);
