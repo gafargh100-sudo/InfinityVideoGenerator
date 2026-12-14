@@ -286,8 +286,9 @@ function updateCount() {
 }
 
 function markProjectChanged() {
+  const hadRenderedVideo = Boolean(videoBlob);
   clearExport();
-  if (window.InfinityWorkflow && videoBlob) {
+  if (window.InfinityWorkflow && hadRenderedVideo) {
     window.InfinityWorkflow.setStage("review", "review", "The project changed after rendering. Rebuild and review the new export.");
     window.InfinityWorkflow.setStage("publish", "pending", "Publishing is locked until the updated export is reviewed and approved.");
   }
