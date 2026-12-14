@@ -486,7 +486,22 @@ $("videoScene").addEventListener("change", () => {
     $("downloadMovingScene").classList.add("hidden");
   }
 });
-$("script").addEventListener("input", populateMovingScenes);
+function invalidateGeneratedSceneMedia() {
+  for (const clip of generatedVideos.values()) if (clip.url) URL.revokeObjectURL(clip.url);
+  generatedVideos.clear();
+  generatedImages.clear();
+  if (window.InfinityProject && window.InfinityProject.resetGeneratedMedia) window.InfinityProject.resetGeneratedMedia();
+  $("movingVideoPreview").removeAttribute("src");
+  $("movingVideoPreview").classList.add("hidden");
+  $("downloadMovingScene").classList.add("hidden");
+  $("movingVideoStatus").textContent = "Scene text or order changed. Generate footage again for the updated scenes.";
+}
+function handleSceneScriptChange() {
+  invalidateGeneratedSceneMedia();
+  populateVisualScenes();
+  populateMovingScenes();
+}
+$("script").addEventListener("input", handleSceneScriptChange);
 $("agnesApiKey").addEventListener("input", event => { agnesApiKey = event.target.value.trim(); });
 $("agnesApiKey").addEventListener("change", event => { agnesApiKey = event.target.value.trim(); });
 $("clearAgnesKeyBtn").addEventListener("click", () => {
@@ -589,6 +604,9 @@ async function generateMovingScenes(allScenes) {
     return;
   }
   movingVideoBusy = true;
+  $("script").disabled = true;
+  $("timeline").style.pointerEvents = "none";
+  $("timeline").style.opacity = "0.55";
   $("generateMovingSceneBtn").disabled = true;
   $("generateAllMovingScenesBtn").disabled = true;
   try {
@@ -602,6 +620,9 @@ async function generateMovingScenes(allScenes) {
     $("movingVideoStatus").textContent = "AI video generation stopped: " + error.message;
   } finally {
     movingVideoBusy = false;
+    $("script").disabled = false;
+    $("timeline").style.pointerEvents = "";
+    $("timeline").style.opacity = "";
     $("generateMovingSceneBtn").disabled = false;
     $("generateAllMovingScenesBtn").disabled = false;
   }
@@ -760,7 +781,7 @@ async function renderVideo() {
       const movingVideo = renderVideoElements.get(i);
       if (movingVideo) {
         movingVideo.currentTime = 0;
-        await movingVideo.play();
+        try { await movingVideo.play(); } catch (_) { movingVideo.muted = true; await movingVideo.play(); }
       }
       const secondsPerScene = Number(sceneDurations[i]) || defaultDuration;
       const sceneStart = performance.now();
