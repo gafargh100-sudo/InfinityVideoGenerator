@@ -98,3 +98,6 @@ assert 'videoWidth' in js and 'ctx.drawImage(image' in js, "Video frame drawing 
 assert 'setVideoReady' in project_js and 'resetGeneratedMedia' in project_js, "Timeline does not track/invalidate generated moving scenes."
 assert 'localStorage.setItem("agnesApiKey"' not in js, "Agnes API key must never be stored in localStorage."
 assert "agnes-video-2.5-flash" in (ROOT / "docs/ai-moving-video.md").read_text(encoding="utf-8"), "AI video provider documentation missing."
+
+assert "60000 - (Date.now() - lastAgnesSubmissionAt)" in js, "Free Agnes video request pacing missing."
+assert "setSceneDuration" in js and "setSceneDuration" in project_js, "Generated clip length is not applied to its timeline scene."
