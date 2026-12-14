@@ -101,3 +101,7 @@ assert "agnes-video-2.5-flash" in (ROOT / "docs/ai-moving-video.md").read_text(e
 
 assert "60000 - (Date.now() - lastAgnesSubmissionAt)" in js, "Free Agnes video request pacing missing."
 assert "setSceneDuration" in js and "setSceneDuration" in project_js, "Generated clip length is not applied to its timeline scene."
+
+assert 'id="finalVideoPreview"' in html, "Final video review player missing."
+assert 'finalVideoPreview").src = videoUrl' in js, "Rendered video is not shown for creator review."
+assert 'finalVideoPreview").removeAttribute("src")' in js, "Final review player is not cleared when export becomes stale."
