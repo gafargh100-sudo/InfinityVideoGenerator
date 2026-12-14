@@ -27,6 +27,73 @@ let tokenClient = null;
 let scenes = [];
 let rendering = false;
 
+const VISUAL_CACHE_DB = "infinity-visual-library-v1";
+const VISUAL_CACHE_STORE = "scene-assets";
+let visualCacheDbPromise = null;
+function openVisualCache() {
+  if (!("indexedDB" in window)) return Promise.resolve(null);
+  if (!visualCacheDbPromise) visualCacheDbPromise = new Promise(resolve => {
+    const request = indexedDB.open(VISUAL_CACHE_DB, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(VISUAL_CACHE_STORE)) db.createObjectStore(VISUAL_CACHE_STORE, { keyPath: "key" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => resolve(null);
+  });
+  return visualCacheDbPromise;
+}
+function visualCacheKey(prompt, shape) {
+  return shape + "::" + prompt.trim().replace(/\\s+/g, " ");
+}
+async function readCachedVisual(key) {
+  const db = await openVisualCache();
+  if (!db) return null;
+  return new Promise(resolve => {
+    const request = db.transaction(VISUAL_CACHE_STORE, "readonly").objectStore(VISUAL_CACHE_STORE).get(key);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => resolve(null);
+  });
+}
+async function saveCachedVisual(key, blob, model) {
+  const db = await openVisualCache();
+  if (!db || !blob) return false;
+  return new Promise(resolve => {
+    const tx = db.transaction(VISUAL_CACHE_STORE, "readwrite");
+    tx.objectStore(VISUAL_CACHE_STORE).put({ key, blob, model: model || "AI Horde", savedAt: Date.now() });
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => resolve(false);
+  });
+}
+async function restoreCachedVisuals() {
+  const current = getScenes();
+  let restored = 0;
+  for (let i = 0; i < current.length; i++) {
+    const prompt = makeVisualPrompt(current[i], i);
+    const shape = $("visualShape").value;
+    const cached = await readCachedVisual(visualCacheKey(prompt, shape));
+    if (!cached || !cached.blob) continue;
+    const url = URL.createObjectURL(cached.blob);
+    const image = new Image();
+    await new Promise(resolve => {
+      image.onload = resolve;
+      image.onerror = resolve;
+      image.src = url;
+    });
+    if (image.naturalWidth) {
+      generatedImages.set(i, image);
+      generatedVisualUrls.push(url);
+      if (window.InfinityProject) window.InfinityProject.setVisualReady(i);
+      restored++;
+    } else URL.revokeObjectURL(url);
+  }
+  if (restored) {
+    scenes = getScenes();
+    drawScene(0);
+    $("visualStatus").textContent = restored + " saved scene visual(s) restored from this device. Only missing or changed visuals need the free queue.";
+  }
+}
+
 function getScenes() {
   return $("script").value.split(/\n+/).map(s => s.trim()).filter(Boolean);
 }
@@ -358,11 +425,34 @@ $("visualScene").addEventListener("change", () => {
 });
 $("script").addEventListener("input", populateVisualScenes);
 if (!$("narrationText").value.trim()) $("narrationText").value = getScenes().join(" ");
+restoreCachedVisuals().catch(() => {});
 
 async function generateVisualFor(index, customPrompt) {
   const prompt = (customPrompt || makeVisualPrompt(getScenes()[index] || "", index)).trim();
-  if (!prompt) throw new Error("Write a visual prompt first.");
   const shape = $("visualShape").value;
+  const cacheKey = visualCacheKey(prompt, shape);
+  if (generatedImages.has(index)) {
+    $("visualStatus").textContent = "Scene " + (index + 1) + " already has a visual. Reusing it — no queue needed.";
+    return;
+  }
+  const cached = await readCachedVisual(cacheKey);
+  if (cached && cached.blob) {
+    const cachedUrl = URL.createObjectURL(cached.blob);
+    const cachedImage = new Image();
+    await new Promise((resolve, reject) => { cachedImage.onload = resolve; cachedImage.onerror = reject; cachedImage.src = cachedUrl; });
+    generatedImages.set(index, cachedImage);
+    generatedVisualUrls.push(cachedUrl);
+    if (window.InfinityProject) window.InfinityProject.setVisualReady(index);
+    clearExport();
+    drawScene(index);
+    if (Number($("visualScene").value) === index) {
+      $("visualPreview").src = cachedUrl;
+      $("visualPreviewWrap").classList.remove("hidden");
+    }
+    $("visualStatus").textContent = "Scene " + (index + 1) + " restored from your saved visual library. No queue used.";
+    return;
+  }
+  if (!prompt) throw new Error("Write a visual prompt first.");
   const dimensions = shape === "landscape" ? { width: 512, height: 320 } :
     shape === "square" ? { width: 384, height: 384 } : { width: 320, height: 512 };
   $("visualStatus").textContent = "Submitting scene " + (index + 1) + " to the free community image queue…";
@@ -419,6 +509,539 @@ async function generateVisualFor(index, customPrompt) {
   });
   generatedImages.set(index, image);
   if (window.InfinityProject) window.InfinityProject.setVisualReady(index);
+  try {
+    const assetResponse = await fetch(imageUrl);
+    if (assetResponse.ok) await saveCachedVisual(cacheKey, await assetResponse.blob(), result.generations[0].model);
+  } catch (_) {
+    $("visualStatus").textContent = "Scene generated. This browser could not save a reusable local copy, so keep this tab open to reuse it.";
+  }
+  scenes = getScenes();
+  clearExport();
+  drawScene(index);
+  if (Number($("visualScene").value) === index) {
+    $("visualPreview").src = image.src;
+    $("visualPreviewWrap").classList.remove("hidden");
+  }
+  $("visualStatus").textContent = "AI visual generated for scene " + (index + 1) + " · " + (result.generations[0].model || "community model") + ". It is ready for the video renderer.";
+}
+
+onst $ = id => document.getElementById(id);
+const canvas = $("stage");
+const ctx = canvas.getContext("2d", { alpha: false });
+
+let images = [];
+let audioFile = null;
+let narrationAudioFile = null;
+let speechVoices = [];
+let ttsEngine = null;
+let ttsLoading = false;
+let narrationPreviewUrl = null;
+const generatedImages = new Map();
+const generatedVisualUrls = [];
+const generatedVideos = new Map();
+let activeVideoElements = new Map();
+let agnesApiKey = "";
+let agnesReferenceImages = [];
+let lastAgnesSubmissionAt = 0;
+let movingVideoBusy = false;
+let movingVideoPreviewUrl = null;
+let visualBusy = false;
+let videoBlob = null;
+let approvedVideoBlob = null;
+let videoUrl = null;
+let accessToken = null;
+let tokenClient = null;
+let scenes = [];
+let rendering = false;
+
+const VISUAL_CACHE_DB = "infinity-visual-library-v1";
+const VISUAL_CACHE_STORE = "scene-assets";
+let visualCacheDbPromise = null;
+function openVisualCache() {
+  if (!("indexedDB" in window)) return Promise.resolve(null);
+  if (!visualCacheDbPromise) visualCacheDbPromise = new Promise(resolve => {
+    const request = indexedDB.open(VISUAL_CACHE_DB, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(VISUAL_CACHE_STORE)) db.createObjectStore(VISUAL_CACHE_STORE, { keyPath: "key" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => resolve(null);
+  });
+  return visualCacheDbPromise;
+}
+function visualCacheKey(prompt, shape) {
+  return shape + "::" + prompt.trim().replace(/\\s+/g, " ");
+}
+async function readCachedVisual(key) {
+  const db = await openVisualCache();
+  if (!db) return null;
+  return new Promise(resolve => {
+    const request = db.transaction(VISUAL_CACHE_STORE, "readonly").objectStore(VISUAL_CACHE_STORE).get(key);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => resolve(null);
+  });
+}
+async function saveCachedVisual(key, blob, model) {
+  const db = await openVisualCache();
+  if (!db || !blob) return false;
+  return new Promise(resolve => {
+    const tx = db.transaction(VISUAL_CACHE_STORE, "readwrite");
+    tx.objectStore(VISUAL_CACHE_STORE).put({ key, blob, model: model || "AI Horde", savedAt: Date.now() });
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => resolve(false);
+  });
+}
+async function restoreCachedVisuals() {
+  const current = getScenes();
+  let restored = 0;
+  for (let i = 0; i < current.length; i++) {
+    const prompt = makeVisualPrompt(current[i], i);
+    const shape = $("visualShape").value;
+    const cached = await readCachedVisual(visualCacheKey(prompt, shape));
+    if (!cached || !cached.blob) continue;
+    const url = URL.createObjectURL(cached.blob);
+    const image = new Image();
+    await new Promise(resolve => {
+      image.onload = resolve;
+      image.onerror = resolve;
+      image.src = url;
+    });
+    if (image.naturalWidth) {
+      generatedImages.set(i, image);
+      generatedVisualUrls.push(url);
+      if (window.InfinityProject) window.InfinityProject.setVisualReady(i);
+      restored++;
+    } else URL.revokeObjectURL(url);
+  }
+  if (restored) {
+    scenes = getScenes();
+    drawScene(0);
+    $("visualStatus").textContent = restored + " saved scene visual(s) restored from this device. Only missing or changed visuals need the free queue.";
+  }
+}
+
+function getScenes() {
+  return $("script").value.split(/\n+/).map(s => s.trim()).filter(Boolean);
+}
+
+function dimensions() {
+  const format = $("format").value;
+  if (format === "16:9") return [1280, 720];
+  if (format === "1:1") return [900, 900];
+  return [720, 1280];
+}
+
+function clearExport() {
+  videoBlob = null;
+  approvedVideoBlob = null;
+  $("uploadBtn").disabled = true;
+  if ($("reviewConfirmed")) $("reviewConfirmed").checked = false;
+  if ($("approveVideoBtn")) $("approveVideoBtn").disabled = true;
+  if ($("approvalStatus")) $("approvalStatus").textContent = "Project changed or export cleared. Render again and review the new version.";
+  $("download").classList.add("hidden");
+  $("finalVideoPreview").pause();
+  $("finalVideoPreview").removeAttribute("src");
+  $("finalVideoPreview").classList.add("hidden");
+  if (videoUrl) URL.revokeObjectURL(videoUrl);
+  videoUrl = null;
+}
+
+function setCanvas() {
+  const [w, h] = dimensions();
+  canvas.width = w;
+  canvas.height = h;
+  drawScene(0, 0);
+}
+
+function wrapText(text, maxWidth) {
+  const lines = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    const candidate = line ? line + " " + word : word;
+    if (ctx.measureText(candidate).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function drawScene(index, progress = 0, transition = "cut") {
+  const w = canvas.width, h = canvas.height;
+  ctx.fillStyle = "#07152b";
+  ctx.fillRect(0, 0, w, h);
+
+  const gradient = ctx.createLinearGradient(0, 0, w, h);
+  gradient.addColorStop(0, "#102f57");
+  gradient.addColorStop(1, "#050d1b");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = "rgba(117,174,239,.18)";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 7; i++) {
+    ctx.beginPath();
+    ctx.arc(w * .82, h * .18, Math.min(w, h) * (.12 + i * .08), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const movingClip = activeVideoElements.get(index);
+  const image = movingClip || generatedImages.get(index) || (images.length ? images[index % images.length] : null);
+  if (image) {
+    const imageWidth = movingClip ? movingClip.videoWidth : image.width;
+    const imageHeight = movingClip ? movingClip.videoHeight : image.height;
+    if (imageWidth && imageHeight) {
+      const boxY = h * .10, boxH = h * .56;
+      const scale = Math.max(w / imageWidth, boxH / imageHeight) * (1 + progress * .08);
+      const iw = imageWidth * scale, ih = imageHeight * scale;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, boxY, w, boxH);
+      ctx.clip();
+      ctx.drawImage(image, (w - iw) / 2, boxY + (boxH - ih) / 2, iw, ih);
+      ctx.restore();
+    }
+  }
+
+  const text = scenes[index] || "Create your next story with Infinity Video Generator.";
+  const fontSize = Math.round(Math.min(w, h) * .060);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#f4f7fc";
+  ctx.font = "800 " + fontSize + "px Manrope, Arial";
+  const lines = wrapText(text, w * .82).slice(0, 5);
+  const lineHeight = fontSize * 1.25;
+  const startY = image ? h * .75 : h * .40;
+  lines.forEach((line, i) => ctx.fillText(line, w * .09, startY + i * lineHeight));
+
+  ctx.fillStyle = "#f1c76b";
+  ctx.fillRect(w * .09, h * .91, w * .16, 5);
+  ctx.fillStyle = "#a8c2e4";
+  ctx.font = "500 " + Math.round(fontSize * .25) + "px monospace";
+  ctx.fillText("AFRICA AUTO SENSE  •  INFINITY", w * .09, h * .95);
+  ctx.textAlign = "right";
+  ctx.fillText(String(index + 1).padStart(2, "0") + " / " + Math.max(1, scenes.length), w * .91, h * .95);
+  ctx.textAlign = "left";
+  if (transition === "fade") {
+    const fade = Math.max(0, 1 - Math.min(1, progress * 6, (1 - progress) * 6));
+    if (fade > 0) {
+      ctx.fillStyle = "rgba(0,0,0," + fade + ")";
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
+}
+
+function updateCount() {
+  $("sceneCount").textContent = scenes.length + " scene" + (scenes.length === 1 ? "" : "s");
+}
+
+function markProjectChanged() {
+  clearExport();
+  if (!rendering) $("renderStatus").textContent = "Project changed. Preview and render again before uploading.";
+}
+
+$("images").addEventListener("change", async event => {
+  markProjectChanged();
+  const files = [...event.target.files];
+  try {
+    images = await Promise.all(files.map(file => new Promise((resolve, reject) => {
+      const image = new Image();
+      const url = URL.createObjectURL(file);
+      image.onload = () => resolve(image);
+      image.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Could not read " + file.name)); };
+      image.src = url;
+    })));
+    $("renderStatus").textContent = images.length + " image(s) loaded in this browser.";
+    scenes = getScenes();
+    drawScene(0);
+  } catch (error) {
+    images = [];
+    $("renderStatus").textContent = "Image error: " + error.message;
+  }
+});
+
+$("audio").addEventListener("change", event => {
+  audioFile = event.target.files[0] || null;
+  markProjectChanged();
+  $("renderStatus").textContent = audioFile ? "Background audio selected: " + audioFile.name : "Background audio removed.";
+});
+
+$("narrationAudio").addEventListener("change", event => {
+  narrationAudioFile = event.target.files[0] || null;
+  markProjectChanged();
+  if (narrationPreviewUrl) URL.revokeObjectURL(narrationPreviewUrl);
+  narrationPreviewUrl = narrationAudioFile ? URL.createObjectURL(narrationAudioFile) : null;
+  if (narrationPreviewUrl) {
+    $("narrationPreview").src = narrationPreviewUrl;
+    $("narrationPreview").classList.remove("hidden");
+    $("downloadNarration").classList.add("hidden");
+  } else {
+    $("narrationPreview").removeAttribute("src");
+    $("narrationPreview").classList.add("hidden");
+  }
+  $("audioStatus").textContent = narrationAudioFile ? "Narration track selected: " + (narrationAudioFile.name || "generated narration") : "Narration track removed.";
+});
+
+function loadSpeechVoices() {
+  if (!("speechSynthesis" in window)) {
+    $("voiceSelect").innerHTML = '<option value="">Speech preview unavailable in this browser</option>';
+    $("speakBtn").disabled = true;
+    $("audioStatus").textContent = "This browser does not provide speech synthesis. You can still add a recorded narration track.";
+    return;
+  }
+  speechVoices = speechSynthesis.getVoices().filter(voice => /^en(-|$)/i.test(voice.lang));
+  const select = $("voiceSelect");
+  select.replaceChildren();
+  if (!speechVoices.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No English device voices found";
+    select.append(option);
+    return;
+  }
+  speechVoices.forEach((voice, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = voice.name + " · " + voice.lang;
+    select.append(option);
+  });
+  const maleLike = /male|daniel|david|mark|alex|guy|fred|james|tom|aaron|george/i;
+  const preferred = speechVoices.findIndex(voice => maleLike.test(voice.name));
+  if (preferred >= 0) select.value = String(preferred);
+  $("audioStatus").textContent = speechVoices.length + " English device voice(s) available for narration preview.";
+}
+if ("speechSynthesis" in window) {
+  loadSpeechVoices();
+  speechSynthesis.onvoiceschanged = loadSpeechVoices;
+}
+
+$("speakBtn").addEventListener("click", () => {
+  const text = $("narrationText").value.trim();
+  if (!text || !("speechSynthesis" in window)) {
+    $("audioStatus").textContent = "Add narration text and use a browser with speech synthesis.";
+    return;
+  }
+  speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  const selected = speechVoices[Number($("voiceSelect").value)];
+  if (selected) utterance.voice = selected;
+  utterance.rate = Number($("voiceRate").value) || 0.95;
+  utterance.onstart = () => { $("audioStatus").textContent = "Playing device voice preview. This preview is not part of the exported video."; };
+  utterance.onend = () => { $("audioStatus").textContent = "Narration preview finished."; };
+  utterance.onerror = event => { $("audioStatus").textContent = "Voice preview error: " + event.error; };
+  speechSynthesis.speak(utterance);
+});
+$("stopSpeakBtn").addEventListener("click", () => {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  $("audioStatus").textContent = "Voice preview stopped.";
+});
+
+function rawAudioToWavBlob(rawAudio) {
+  const samples = rawAudio.audio || rawAudio.data;
+  const sampleRate = rawAudio.sampling_rate || rawAudio.sample_rate || 24000;
+  if (!samples || !samples.length) throw new Error("The speech model returned no audio samples.");
+  const bytes = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(bytes);
+  const writeText = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
+  writeText(0, "RIFF"); view.setUint32(4, 36 + samples.length * 2, true); writeText(8, "WAVE");
+  writeText(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  writeText(36, "data"); view.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) {
+    const sample = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(44 + i * 2, sample < 0 ? sample * 32768 : sample * 32767, true);
+  }
+  return new Blob([bytes], { type: "audio/wav" });
+}
+
+$("generateNeuralNarrationBtn").addEventListener("click", async () => {
+  const text = $("narrationText").value.trim();
+  if (!text) {
+    $("audioStatus").textContent = "Add narration text before generating speech.";
+    return;
+  }
+  if (text.length > 3000) {
+    $("audioStatus").textContent = "For this first on-device release, keep narration under 3,000 characters.";
+    return;
+  }
+  if (ttsLoading) return;
+  ttsLoading = true;
+  $("generateNeuralNarrationBtn").disabled = true;
+  try {
+    if (!ttsEngine) {
+      $("audioStatus").textContent = "Loading the on-device Kokoro voice model. First use downloads about 90 MB; keep this page open…";
+      const module = await import("https://esm.sh/kokoro-js@1.2.1");
+      ttsEngine = await module.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
+        dtype: "q8",
+        device: "wasm"
+      });
+    }
+    $("audioStatus").textContent = "Generating neural narration on this device…";
+    const generated = await ttsEngine.generate(text, {
+      voice: $("neuralVoice").value || "am_michael",
+      speed: Number($("voiceRate").value) || 0.95
+    });
+    const blob = typeof generated.toBlob === "function" ? await generated.toBlob() : rawAudioToWavBlob(generated);
+    narrationAudioFile = new File([blob], "infinity-narration.wav", { type: "audio/wav" });
+    if (narrationPreviewUrl) URL.revokeObjectURL(narrationPreviewUrl);
+    narrationPreviewUrl = URL.createObjectURL(narrationAudioFile);
+    $("narrationPreview").src = narrationPreviewUrl;
+    $("narrationPreview").classList.remove("hidden");
+    $("downloadNarration").href = narrationPreviewUrl;
+    $("downloadNarration").classList.remove("hidden");
+    markProjectChanged();
+    $("audioStatus").textContent = "Neural narration generated locally · " + (blob.size / 1048576).toFixed(1) + " MB WAV. It is now attached to the video render.";
+  } catch (error) {
+    ttsEngine = null;
+    $("audioStatus").textContent = "Neural narration could not be generated: " + error.message + ". You can still use device voice preview or import a narration recording.";
+  } finally {
+    ttsLoading = false;
+    $("generateNeuralNarrationBtn").disabled = false;
+  }
+});
+
+function makeVisualPrompt(scene, index = 0) {
+  const title = $("title").value.toLowerCase();
+  if (!title.includes("toyota")) {
+    return "Cinematic photorealistic automotive editorial image illustrating: " + scene + ". Premium campaign photography, believable engineering details, dramatic natural lighting, realistic materials, crisp composition, no text, no watermark.";
+  }
+  const car = "The same fictional graphite-silver GR GT-inspired prototype sports coupe in every exterior image: long low bonnet, cab-rear proportions, low roof, wide muscular fenders, deep front air intakes, sculpted aerodynamic sides, broad rear haunches, premium restrained design, dark graphite metallic paint, black wheels. Do not add Toyota badges or logos; this is an illustrative AI concept, not documentary photography of the real prototype. ";
+  const shots = [
+    "A dramatic front three-quarter hero reveal of the coupe emerging from a dark motorsport design studio, low camera, a narrow strip of cool light tracing the bonnet and front fender, cinematic negative space.",
+    "A clean side-profile and front-three-quarter automotive design study of the same coupe on a dark studio turntable, showing its long bonnet, low roof and wide stance, premium controlled reflections.",
+    "A photorealistic technical visualization of a four-litre twin-turbo V8 engine on a dark engineering workbench, visible turbochargers, intake plumbing and precision machined metal, dramatic macro lighting; no car body in frame.",
+    "A technical CGI visualization of a rear transaxle assembly with an integrated electric motor and eight-speed gearbox, exposed gears and machined alloy housings, clean engineering studio, clearly illustrative.",
+    "The same graphite-silver prototype coupe accelerating on a closed proving-ground race circuit, low tracking camera near the front wheel, motion blur in the background only, safe controlled test environment, no public road.",
+    "A beautifully lit all-aluminium vehicle spaceframe and suspension mounting structure in a modern engineering laboratory, realistic brushed metal, precise joints and structural detail, no unsupported carbon-fibre claims.",
+    "The same graphite-silver prototype coupe parked at the edge of a race circuit at golden hour, front three-quarter hero composition, dramatic sky, subtle track atmosphere, premium final reveal."
+  ];
+  return car + (shots[index] || ("A cinematic automotive editorial image illustrating: " + scene)) + " Photorealistic premium automotive photography, physically plausible proportions and materials, crisp detail, cinematic but believable lighting, no text, no watermark, no people, no extra wheels.";
+}
+
+function populateVisualScenes() {
+  const scenesNow = getScenes();
+  const select = $("visualScene");
+  const previous = Number(select.value);
+  select.replaceChildren();
+  scenesNow.forEach((scene, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = "Scene " + (index + 1) + " — " + scene.slice(0, 48);
+    select.append(option);
+  });
+  const chosen = Math.min(Number.isFinite(previous) ? previous : 0, Math.max(0, scenesNow.length - 1));
+  select.value = String(chosen);
+  $("visualPrompt").value = scenesNow.length ? makeVisualPrompt(scenesNow[chosen], chosen) : "";
+  populateMovingScenes();
+}
+$("visualScene").addEventListener("change", () => {
+  const sceneIndex = Number($("visualScene").value);
+  const scene = getScenes()[sceneIndex];
+  $("visualPrompt").value = scene ? makeVisualPrompt(scene, sceneIndex) : "";
+  const existing = generatedImages.get(sceneIndex);
+  if (existing) {
+    $("visualPreview").src = existing.src;
+    $("visualPreviewWrap").classList.remove("hidden");
+  } else {
+    $("visualPreviewWrap").classList.add("hidden");
+  }
+});
+$("script").addEventListener("input", populateVisualScenes);
+if (!$("narrationText").value.trim()) $("narrationText").value = getScenes().join(" ");
+restoreCachedVisuals().catch(() => {});
+
+async function generateVisualFor(index, customPrompt) {
+  const prompt = (customPrompt || makeVisualPrompt(getScenes()[index] || "", index)).trim();
+  const shape = $("visualShape").value;
+  const cacheKey = visualCacheKey(prompt, shape);
+  if (generatedImages.has(index)) {
+    $("visualStatus").textContent = "Scene " + (index + 1) + " already has a visual. Reusing it — no queue needed.";
+    return;
+  }
+  const cached = await readCachedVisual(cacheKey);
+  if (cached && cached.blob) {
+    const cachedUrl = URL.createObjectURL(cached.blob);
+    const cachedImage = new Image();
+    await new Promise((resolve, reject) => { cachedImage.onload = resolve; cachedImage.onerror = reject; cachedImage.src = cachedUrl; });
+    generatedImages.set(index, cachedImage);
+    generatedVisualUrls.push(cachedUrl);
+    if (window.InfinityProject) window.InfinityProject.setVisualReady(index);
+    clearExport();
+    drawScene(index);
+    if (Number($("visualScene").value) === index) {
+      $("visualPreview").src = cachedUrl;
+      $("visualPreviewWrap").classList.remove("hidden");
+    }
+    $("visualStatus").textContent = "Scene " + (index + 1) + " restored from your saved visual library. No queue used.";
+    return;
+  }
+  if (!prompt) throw new Error("Write a visual prompt first.");
+  const dimensions = shape === "landscape" ? { width: 512, height: 320 } :
+    shape === "square" ? { width: 384, height: 384 } : { width: 320, height: 512 };
+  $("visualStatus").textContent = "Submitting scene " + (index + 1) + " to the free community image queue…";
+  const response = await fetch("https://aihorde.net/api/v2/generate/async", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": "0000000000",
+      "Client-Agent": "InfinityVideoGenerator:0.2.0:community"
+    },
+    body: JSON.stringify({
+      prompt,
+      params: { ...dimensions, steps: 6, n: 1, cfg_scale: 5, sampler_name: "k_euler_a" },
+      nsfw: false,
+      censor_nsfw: true,
+      models: ["Flux.1-Schnell fp8 (Compact)"],
+      r2: true
+    })
+  });
+  const submitted = await response.json().catch(() => ({}));
+  if (!response.ok || !submitted.id) {
+    throw new Error(submitted.message || submitted.error || "AI Horde rejected the request (" + response.status + ").");
+  }
+
+  const requestId = submitted.id;
+  const started = Date.now();
+  let check = null;
+  while (Date.now() - started < 20 * 60 * 1000) {
+    await new Promise(resolve => setTimeout(resolve, 4000));
+    const statusResponse = await fetch("https://aihorde.net/api/v2/generate/check/" + encodeURIComponent(requestId));
+    check = await statusResponse.json().catch(() => ({}));
+    if (!statusResponse.ok) throw new Error(check.message || "Could not check image queue (" + statusResponse.status + ").");
+    if (check.faulted) throw new Error(check.message || "The community worker could not complete this image.");
+    if (check.done) break;
+    const queue = Number(check.queue_position);
+    const wait = Number(check.wait_time);
+    $("visualStatus").textContent = "Scene " + (index + 1) + " is waiting for a volunteer GPU · queue position " + (Number.isFinite(queue) ? queue : "unknown") + " · estimated wait " + (Number.isFinite(wait) ? Math.ceil(wait / 60) + " min" : "unknown") + ".";
+  }
+  if (!check || !check.done) throw new Error("This image remained in the community queue for 20 minutes. Try again later.");
+
+  const resultResponse = await fetch("https://aihorde.net/api/v2/generate/status/" + encodeURIComponent(requestId));
+  const result = await resultResponse.json().catch(() => ({}));
+  if (!resultResponse.ok || !result.generations || !result.generations.length) {
+    throw new Error(result.message || "The image job finished without returning an image.");
+  }
+  const imageUrl = result.generations[0].img;
+  if (typeof imageUrl !== "string" || !imageUrl) throw new Error("The image service returned an invalid image.");
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = () => reject(new Error("The generated image could not be loaded into the editor."));
+    image.src = imageUrl.startsWith("data:") ? imageUrl : imageUrl.startsWith("http") ? imageUrl : "data:image/png;base64," + imageUrl;
+  });
+  generatedImages.set(index, image);
+  if (window.InfinityProject) window.InfinityProject.setVisualReady(index);
+  try {
+    const assetResponse = await fetch(imageUrl);
+    if (assetResponse.ok) await saveCachedVisual(cacheKey, await assetResponse.blob(), result.generations[0].model);
+  } catch (_) {
+    $("visualStatus").textContent = "Scene generated. This browser could not save a reusable local copy, so keep this tab open to reuse it.";
+  }
   scenes = getScenes();
   clearExport();
   drawScene(index);
