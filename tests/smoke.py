@@ -87,6 +87,13 @@ assert 'id="script" rows="7">TOYOTA JUST BUILT A MONSTER!' in html, "Toyota scen
 assert 'Toyota Global Newsroom:' in html and 'development targets' in html.lower(), "Toyota source links and development-target disclaimer missing."
 assert 'infinity-video-project-v3' in project_js, "Project storage migration missing."
 
+# Instant-first production defaults and optional queue isolation.
+assert 'await generateSelectedVisuals(true, false)' in js, "Default full-video build must avoid the AI image queue."
+assert 'findCommonsVisual(scene)' in js and 'makeLocalSceneGraphic(scene,index)' in js, "Licensed-image search and local visual fallback missing."
+assert 'const panX =' in js and 'captionGradient' in js, "Motion-first camera movement and caption treatment missing."
+assert 'fileAudioElements.forEach(element => element.play()' in js, "Narration and soundtrack must start with the video recording."
+assert 'generateSelectedVisuals(false, true)' in js, "Queued AI image generation must remain an explicit opt-in."
+
 # AI moving footage generation and scene renderer.
 for control in ["agnesApiKey", "clearAgnesKeyBtn", "agnesFreePriceConfirmed", "videoScene", "videoDuration", "videoPrompt", "generateMovingSceneBtn", "generateAllMovingScenesBtn", "movingVideoPreview", "movingVideoStatus"]:
     assert f'id="{control}"' in html, f"Missing moving-footage control: {control}"
