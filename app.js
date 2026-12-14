@@ -1248,13 +1248,18 @@ restoreProjectAssets().catch(() => { $("projectStatus").textContent = "Project d
 const buildToyotaVideoBtn = $("buildToyotaVideoBtn");
 if (buildToyotaVideoBtn) {
   buildToyotaVideoBtn.addEventListener("click", async () => {
-    if (visualBusy || movingVideoBusy || rendering) return;
+    if (visualBusy || movingVideoBusy || rendering) {
+      setRenderStatus("Build is waiting: another visual or video task is already running. Wait for that task to finish, then tap Build again.");
+      return;
+    }
+    setRenderStatus("Build button received. Starting the Toyota instant workflow…");
     const expectedScenes = getScenes();
     if (!expectedScenes.length) {
       $("visualStatus").textContent = "Add the Toyota scene script before building.";
       return;
     }
     buildToyotaVideoBtn.disabled = true;
+    setRenderStatus("Step 1 of 2: preparing the seven scene visuals…");
     $("visualStatus").textContent = "Building with the instant workflow · reuse saved visuals, source licensed images, then create local graphics. No queue is used.";
     try {
       await generateSelectedVisuals(true, false);
@@ -1262,7 +1267,7 @@ if (buildToyotaVideoBtn) {
       if (missing.length) {
         throw new Error("The instant visual pipeline could not prepare every scene. Missing scene(s): " + missing.map(i => i + 1).join(", ") + ". Your completed visuals remain saved on this device.");
       }
-      setRenderStatus("All " + expectedScenes.length + " scene visuals are ready. Rendering the finished video locally with camera motion, captions and the available audio tracks…");
+      setRenderStatus("Step 2 of 2: all " + expectedScenes.length + " visuals are ready. Rendering video locally…");
       await renderVideo();
       if (!videoBlob || !videoBlob.size) {
         throw new Error($("renderStatus").textContent || "The local video render did not finish.");
