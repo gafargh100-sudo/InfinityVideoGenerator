@@ -4,7 +4,7 @@
   const host = $("timeline");
   if (!script || !host) return;
 
-  const STORAGE_KEY = "infinity-video-project-v2";
+  const STORAGE_KEY = "infinity-video-project-v3";
   const defaults = { title: $("title").value, script: script.value, format: $("format").value, duration: $("duration").value, description: $("description").value };
   let durations = [];
   let transitions = [];
@@ -32,7 +32,7 @@
         privacy: $("privacy").value,
         kids: $("kids").value
       }));
-      $("projectStatus").textContent = "Project saved on this device.";
+      $("projectStatus").textContent = "Autosaved on this device · " + new Date().toLocaleTimeString();
     } catch (_) {
       $("projectStatus").textContent = "This browser could not save the project locally.";
     }
@@ -169,6 +169,8 @@
     $(id).addEventListener("change", () => { render(); save(); });
   });
   $("saveProjectBtn").addEventListener("click", save);
+  window.addEventListener("pagehide", save);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
   $("restoreProjectBtn").addEventListener("click", () => { restore(); render(); });
   $("previewBtn").addEventListener("click", render);
   window.InfinityProject = {
