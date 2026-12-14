@@ -1,0 +1,32 @@
+from html.parser import HTMLParser
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+
+class IdParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids = set()
+    def handle_starttag(self, tag, attrs):
+        for key, value in attrs:
+            if key == "id" and value:
+                self.ids.add(value)
+
+html = (ROOT / "index.html").read_text(encoding="utf-8")
+js = (ROOT / "app.js").read_text(encoding="utf-8")
+parser = IdParser()
+parser.feed(html)
+
+# Every static DOM lookup in app.js must exist in the page.
+lookups = set(re.findall(r'\$\(["\']([^"\']+)["\']\)', js))
+missing = sorted(lookups - parser.ids)
+assert not missing, f"Missing HTML element IDs: {missing}"
+
+# Guard against regressions in scene and word splitting.
+assert 'split(/\\n+/)' in js, "Script lines must split on newline characters."
+assert 'split(/\\s+/)' in js, "Text wrapping must split on whitespace."
+assert 'MediaRecorder' in js and 'captureStream' in js, "Browser video recording path missing."
+assert 'youtube.upload' in js and 'uploadType=resumable' in js, "YouTube upload path missing."
+
+print(f"Smoke checks passed: {len(lookups)} DOM lookups found; parser, renderer and upload hooks present.")
