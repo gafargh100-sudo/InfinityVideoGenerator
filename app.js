@@ -247,13 +247,17 @@ function drawScene(index, progress = 0, transition = "cut") {
     const imageHeight = movingClip ? movingClip.videoHeight : image.height;
     if (imageWidth && imageHeight) {
       const boxY = h * .10, boxH = h * .56;
-      const scale = Math.max(w / imageWidth, boxH / imageHeight) * (1 + progress * .08);
+      const scale = Math.max(w / imageWidth, boxH / imageHeight) * (1.035 + progress * .105);
       const iw = imageWidth * scale, ih = imageHeight * scale;
+      const direction = index % 4;
+      const travel = (progress - .5) * Math.min(w, h) * .055;
+      const panX = direction === 0 ? -travel : direction === 1 ? travel : direction === 2 ? travel * .35 : -travel * .35;
+      const panY = direction === 2 ? -travel : direction === 3 ? travel : 0;
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, boxY, w, boxH);
       ctx.clip();
-      ctx.drawImage(image, (w - iw) / 2, boxY + (boxH - ih) / 2, iw, ih);
+      ctx.drawImage(image, (w - iw) / 2 + panX, boxY + (boxH - ih) / 2 + panY, iw, ih);
       ctx.restore();
     }
   }
@@ -266,7 +270,18 @@ function drawScene(index, progress = 0, transition = "cut") {
   const lines = wrapText(text, w * .82).slice(0, 5);
   const lineHeight = fontSize * 1.25;
   const startY = image ? h * .75 : h * .40;
+  const captionTop = startY - fontSize * .9;
+  const captionBottom = startY + Math.max(0, lines.length - 1) * lineHeight + fontSize * .45;
+  const captionGradient = ctx.createLinearGradient(0, captionTop, 0, captionBottom + fontSize * .35);
+  captionGradient.addColorStop(0, "rgba(3,9,20,0)");
+  captionGradient.addColorStop(.18, "rgba(3,9,20,.72)");
+  captionGradient.addColorStop(1, "rgba(3,9,20,.86)");
+  ctx.fillStyle = captionGradient;
+  ctx.fillRect(0, captionTop, w, captionBottom - captionTop + fontSize * .7);
+  ctx.shadowColor = "rgba(0,0,0,.55)";
+  ctx.shadowBlur = fontSize * .18;
   lines.forEach((line, i) => ctx.fillText(line, w * .09, startY + i * lineHeight));
+  ctx.shadowBlur = 0;
 
   ctx.fillStyle = "#f1c76b";
   ctx.fillRect(w * .09, h * .91, w * .16, 5);
@@ -1544,6 +1559,7 @@ async function renderVideo() {
   const stream = canvas.captureStream(30);
   let audioContext = null;
   const audioElements = [];
+  const fileAudioElements = [];
   const audioObjectUrls = [];
   const renderVideoElements = new Map();
   let musicNodes = [];
@@ -1578,13 +1594,15 @@ async function renderVideo() {
         const objectUrl = URL.createObjectURL(file);
         audioObjectUrls.push(objectUrl);
         audioElements.push(element);
+        fileAudioElements.push(element);
         element.src = objectUrl;
         element.loop = loop;
         const source = audioContext.createMediaElementSource(element);
         const gain = audioContext.createGain();
         gain.gain.value = volume;
         source.connect(gain).connect(destination);
-        await element.play();
+        element.load();
+        await new Promise(resolve => { element.oncanplay = resolve; element.onerror = resolve; });
       };
       const musicLevel = Math.max(0, Math.min(100, Number($("musicVolume").value) || 0)) / 100;
       const voiceLevel = Math.max(0, Math.min(100, Number($("narrationVolume").value) || 0)) / 100;
@@ -1650,6 +1668,7 @@ async function renderVideo() {
     });
 
     recorder.start(1000);
+    fileAudioElements.forEach(element => element.play().catch(() => {}));
     const sceneDurations = window.InfinityProject ? window.InfinityProject.getSceneDurations() : [];
     const sceneTransitions = window.InfinityProject ? window.InfinityProject.getSceneTransitions() : [];
     const defaultDuration = Number($("duration").value) || 5;
@@ -1843,20 +1862,20 @@ if (buildToyotaVideoBtn) {
       return;
     }
     buildToyotaVideoBtn.disabled = true;
-    $("visualStatus").textContent = "Starting the free Toyota build · generating AI scene images one at a time…";
+    $("visualStatus").textContent = "Building with the instant workflow · reuse saved visuals, source licensed images, then create local graphics. No queue is used.";
     try {
-      await generateSelectedVisuals(true);
+      await generateSelectedVisuals(true, false);
       const missing = expectedScenes.map((_, i) => i).filter(i => !generatedImages.has(i));
       if (missing.length) {
         throw new Error("The free image queue did not return all scenes. Missing scene(s): " + missing.map(i => i + 1).join(", ") + ". Retry the build; completed images remain available in this tab.");
       }
-      $("renderStatus").textContent = "All " + expectedScenes.length + " AI scene images are ready. Rendering the finished Toyota video locally…";
+      $("renderStatus").textContent = "All " + expectedScenes.length + " scene visuals are ready. Rendering the finished video locally with camera motion, captions and the available audio tracks…";
       await renderVideo();
       if (!videoBlob || !videoBlob.size) {
         throw new Error($("renderStatus").textContent || "The local video render did not finish.");
       }
       $("renderStatus").textContent = "Toyota video built successfully · " + (videoBlob.size / 1048576).toFixed(1) + " MB WebM. Watch it, then download. YouTube remains locked until your approval.";
-      $("visualStatus").textContent = "Toyota scene visuals complete · " + expectedScenes.length + "/" + expectedScenes.length + ".";
+      $("visualStatus").textContent = "Instant visual workflow complete · " + expectedScenes.length + "/" + expectedScenes.length + " scenes. No AI image queue was used.";
     } catch (error) {
       $("visualStatus").textContent = "Toyota build stopped: " + error.message;
     } finally {
