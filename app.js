@@ -1243,7 +1243,7 @@ setCanvas();
 updateCount();
 restoreProjectAssets().catch(() => { $("projectStatus").textContent = "Project draft restored; some saved media could not be reopened."; });
 
-/* Free end-to-end build: AI stills from the community queue, then local studio rendering. */
+/* Default end-to-end build: instant visuals, local motion graphics and browser rendering. */
 const buildToyotaVideoBtn = $("buildToyotaVideoBtn");
 if (buildToyotaVideoBtn) {
   buildToyotaVideoBtn.addEventListener("click", async () => {
@@ -1259,7 +1259,7 @@ if (buildToyotaVideoBtn) {
       await generateSelectedVisuals(true, false);
       const missing = expectedScenes.map((_, i) => i).filter(i => !generatedImages.has(i));
       if (missing.length) {
-        throw new Error("The free image queue did not return all scenes. Missing scene(s): " + missing.map(i => i + 1).join(", ") + ". Retry the build; completed images remain available in this tab.");
+        throw new Error("The instant visual pipeline could not prepare every scene. Missing scene(s): " + missing.map(i => i + 1).join(", ") + ". Your completed visuals remain saved on this device.");
       }
       $("renderStatus").textContent = "All " + expectedScenes.length + " scene visuals are ready. Rendering the finished video locally with camera motion, captions and the available audio tracks…";
       await renderVideo();
