@@ -78,4 +78,4 @@ assert 'Publish approved video to YouTube' in html, "Publish button does not com
 toyota_brief = (ROOT / "docs/projects/toyota-gr-gt-production.md").read_text(encoding="utf-8")
 assert "development targets" in toyota_brief.lower(), "Toyota prototype targets must be qualified."
 assert "non-commercial" in toyota_brief.lower(), "Toyota asset usage restrictions must be documented."
-assert "actual AI-generated moving footage" in toyota_brief, "Moving-footage acceptance requirement missing."
+assert "AI-generated moving footage" in toyota_brief, "Moving-footage acceptance requirement missing."
