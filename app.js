@@ -1262,7 +1262,7 @@ if (buildToyotaVideoBtn) {
     setRenderStatus("Step 1 of 2: restoring your saved scene visuals…");
     $("visualStatus").textContent = "Using the visuals already saved in this studio. No image queue will be started.";
     try {
-      await restoreCachedVisuals();
+      await generateSelectedVisuals(true, false);
       const missing = expectedScenes.map((_, i) => i).filter(i => !generatedImages.has(i));
       if (missing.length) {
         throw new Error("The instant visual pipeline could not prepare every scene. Missing scene(s): " + missing.map(i => i + 1).join(", ") + ". Your completed visuals remain saved on this device.");
