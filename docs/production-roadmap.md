@@ -71,3 +71,12 @@ This document is a target plan, not a claim that the listed future features have
 - Phase 3: anonymous AI Horde still-image generation is integrated and deployed. It uses volunteer workers and may queue slowly; it does not generate moving video footage.
 - Phase 4: scene cut/fade controls, generated visual readiness, audio volume editing, and project persistence for these settings are implemented. Final integrated render/export testing remains in progress.
 - Phase 5: YouTube upload flow exists but still requires an end-to-end test. Automated daily publishing remains future work.
+
+## Approval-first publishing workflow
+
+- After a render, the review panel asks the creator to watch the full video and confirm factual accuracy, media rights, captions and sound.
+- The creator must explicitly approve the exact rendered Blob before the YouTube upload button can be unlocked.
+- Any edit or new render clears that approval.
+- Upload requires a second browser confirmation showing the selected visibility.
+- The default YouTube visibility remains Private. The creator may change it deliberately after review.
+- The application never publishes automatically or treats an assistant-generated draft as user approval.
