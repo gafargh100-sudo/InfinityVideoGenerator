@@ -44,3 +44,10 @@ for control in ["narrationText", "voiceSelect", "speakBtn", "narrationAudio", "g
 assert "speechSynthesis" in js and "SpeechSynthesisUtterance" in js, "Device narration preview missing."
 assert "createMediaStreamDestination" in js and "narrationAudioFile" in js, "Audio track mixing missing."
 assert "Audio preview is not part" not in js, "Unexpected placeholder assertion."
+
+# AI scene visual generation.
+for control in ["visualScene", "visualShape", "visualPrompt", "generateVisualBtn", "generateAllVisualsBtn", "visualPreview", "visualStatus"]:
+    assert f'id="{control}"' in html, f"Missing AI visual control: {control}"
+assert "aihorde.net/api/v2/generate/async" in js, "AI Horde image generation adapter missing."
+assert "aihorde.net/api/v2/generate/check/" in js and "aihorde.net/api/v2/generate/status/" in js, "AI image queue polling missing."
+assert "generatedImages.set(index, image)" in js, "Generated visuals are not connected to scene rendering."
