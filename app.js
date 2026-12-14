@@ -78,6 +78,16 @@ async function saveProjectAsset(key, blob, metadata = {}) {
     tx.onerror = () => resolve(false);
   });
 }
+async function deleteProjectAsset(key) {
+  const db = await openVisualCache();
+  if (!db) return false;
+  return new Promise(resolve => {
+    const tx = db.transaction(PROJECT_STATE_STORE, "readwrite");
+    tx.objectStore(PROJECT_STATE_STORE).delete(key);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => resolve(false);
+  });
+}
 async function readProjectAsset(key) {
   const db = await openVisualCache();
   if (!db) return null;
@@ -88,6 +98,20 @@ async function readProjectAsset(key) {
   });
 }
 async function restoreProjectAssets() {
+  for (let i = 0; i < getScenes().length; i++) {
+    const savedClip = await readProjectAsset("moving-scene-" + i);
+    if (!savedClip || !savedClip.blob) continue;
+    const clipUrl = URL.createObjectURL(savedClip.blob);
+    const preview = document.createElement("video");
+    preview.preload = "metadata";
+    preview.playsInline = true;
+    preview.src = clipUrl;
+    await new Promise(resolve => { preview.onloadedmetadata = resolve; preview.onerror = resolve; });
+    if (preview.videoWidth) {
+      generatedVideos.set(i, { blob: savedClip.blob, url: clipUrl, duration: preview.duration || savedClip.metadata.duration || 0 });
+      if (window.InfinityProject) window.InfinityProject.setVideoReady(i);
+    } else URL.revokeObjectURL(clipUrl);
+  }
   const audio = await readProjectAsset("background-audio");
   if (audio && audio.blob) audioFile = new File([audio.blob], audio.metadata.name || "saved-background-audio", { type: audio.blob.type });
   const narration = await readProjectAsset("narration-audio");
@@ -158,6 +182,7 @@ function dimensions() {
 }
 
 function clearExport() {
+  deleteProjectAsset("finished-export").catch(() => {});
   videoBlob = null;
   approvedVideoBlob = null;
   $("uploadBtn").disabled = true;
