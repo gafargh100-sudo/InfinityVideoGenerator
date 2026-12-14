@@ -32,13 +32,11 @@ A free, mobile-first browser studio for Africa Auto Sense. It creates motion-gra
 1. Open the live studio in current Chrome.
 2. Enter the video title and place one scene or narration beat on each line.
 3. Choose the aspect ratio and seconds per scene.
-4. Use **Build complete video · instant workflow** to reuse saved images, source licensed images or create local graphics without entering the AI image queue.
-5. Generate local neural narration or import a voice recording, and optionally add music. The final render starts its audio tracks with the recording.
+4. Add your own images if you prefer them. Images repeat in order if there are fewer images than scenes.
+5. Generate local neural narration or import a voice recording, and optionally add music.
 6. Add actual AI moving clips only to selected scenes where they materially improve the story.
-7. Add your own images if you prefer them. Images repeat in order if there are fewer images than scenes.
-
-8. Select **Preview video**, then **Render & export**. Keep the tab open.
-9. Download the WebM and watch it from beginning to end before publishing.
+7. Select **Build complete video · instant workflow**. It reuses saved images, sources licensed images or creates local graphics, then renders with camera motion, captions and available audio. It does not enter the AI image queue.
+8. Watch the finished video, check its facts and media licences, then download the WebM.
 
 ## Connect YouTube
 
