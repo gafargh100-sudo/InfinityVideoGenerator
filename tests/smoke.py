@@ -89,7 +89,9 @@ assert 'infinity-video-project-v3' in project_js, "Project storage migration mis
 
 # Instant-first production defaults and optional queue isolation.
 assert 'await generateSelectedVisuals(true, false)' in js, "Default full-video build must avoid the AI image queue."
-assert 'findCommonsVisual(scene)' in js and 'makeLocalSceneGraphic(scene,index)' in js, "Licensed-image search and local visual fallback missing."
+assert 'findCommonsVisual(scene,index)' in js and 'No verified, openly licensed photo of the actual GR GT' in js, "Authentic GR GT image sourcing and no-fake-visual guard missing."
+assert 'isAuthenticToyotaAsset' in js and 'licenseUrl' in js and 'Image credit: ' in js, "Authentic visual cache and complete image attribution missing."
+assert 'Creating an original local scene graphic — no AI queue.' not in js, "Toyota build must never fall back to a synthetic car placeholder."
 assert 'const panX =' in js and 'captionGradient' in js, "Motion-first camera movement and caption treatment missing."
 assert 'fileAudioElements.forEach(element => element.play()' in js, "Narration and soundtrack must start with the video recording."
 assert 'generateSelectedVisuals(false, true)' in js, "Queued AI image generation must remain an explicit opt-in."
