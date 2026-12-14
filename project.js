@@ -24,7 +24,15 @@
         sceneTransitions: transitions,
         musicVolume: $("musicVolume").value,
         narrationVolume: $("narrationVolume").value,
-        generatedMusic: $("generatedMusic").checked
+        generatedMusic: $("generatedMusic").checked,
+        narrationText: $("narrationText").value,
+        neuralVoice: $("neuralVoice").value,
+        voiceRate: $("voiceRate").value,
+        videoDuration: $("videoDuration").value,
+        videoScene: $("videoScene").value,
+        videoPrompt: $("videoPrompt").value,
+        privacy: $("privacy").value,
+        kids: $("kids").value
       }));
       $("projectStatus").textContent = "Project saved on this device.";
     } catch (_) {
@@ -46,6 +54,14 @@
       if (typeof saved.musicVolume === "string") $("musicVolume").value = saved.musicVolume;
       if (typeof saved.narrationVolume === "string") $("narrationVolume").value = saved.narrationVolume;
       if (typeof saved.generatedMusic === "boolean") $("generatedMusic").checked = saved.generatedMusic;
+      if (typeof saved.narrationText === "string") $("narrationText").value = saved.narrationText;
+      if (typeof saved.neuralVoice === "string") $("neuralVoice").value = saved.neuralVoice;
+      if (typeof saved.voiceRate === "string") $("voiceRate").value = saved.voiceRate;
+      if (typeof saved.videoDuration === "string") $("videoDuration").value = saved.videoDuration;
+      if (typeof saved.videoScene === "string") $("videoScene").value = saved.videoScene;
+      if (typeof saved.videoPrompt === "string") $("videoPrompt").value = saved.videoPrompt;
+      if (typeof saved.privacy === "string") $("privacy").value = saved.privacy;
+      if (typeof saved.kids === "string") $("kids").value = saved.kids;
       $("projectStatus").textContent = "Saved project restored from this device.";
     } catch (_) {
       $("projectStatus").textContent = "Saved project could not be restored.";
@@ -152,7 +168,7 @@
 
   restore();
   render();
-  [ "title", "script", "format", "duration", "description", "musicVolume", "narrationVolume", "generatedMusic" ].forEach(id => {
+  [ "title", "script", "format", "duration", "description", "musicVolume", "narrationVolume", "generatedMusic", "narrationText", "neuralVoice", "voiceRate", "videoDuration", "videoScene", "videoPrompt", "privacy", "kids" ].forEach(id => {
     $(id).addEventListener("input", () => { render(); save(); });
     $(id).addEventListener("change", () => { render(); save(); });
   });
