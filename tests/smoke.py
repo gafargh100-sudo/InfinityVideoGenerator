@@ -65,3 +65,11 @@ for control in ["neuralVoice", "generateNeuralNarrationBtn", "narrationPreview",
     assert f'id="{control}"' in html, f"Missing neural narration control: {control}"
 assert "kokoro-js@1.2.1" in js and "KokoroTTS.from_pretrained" in js, "On-device neural TTS adapter missing."
 assert "rawAudioToWavBlob" in js and "narrationAudioFile = new File" in js, "Generated speech is not connected to the render audio track."
+
+# Explicit creator approval gates YouTube publishing.
+for control in ["approvalPanel", "reviewConfirmed", "approveVideoBtn", "approvalStatus"]:
+    assert f'id="{control}"' in html, f"Missing creator approval control: {control}"
+assert "approvedVideoBlob !== videoBlob" in js, "Upload is not locked to the approved render."
+assert "window.confirm(" in js and "approveVideoBtn" in js, "Final upload confirmation/approval action missing."
+assert 'approvedVideoBlob = null' in js and 'reviewConfirmed").checked = false' in js, "Edits do not reset approval."
+assert 'Publish approved video to YouTube' in html, "Publish button does not communicate approval gate."
