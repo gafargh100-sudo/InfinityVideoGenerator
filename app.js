@@ -507,7 +507,7 @@ $("script").addEventListener("input", populateVisualScenes);
 if (!$("narrationText").value.trim()) $("narrationText").value = getScenes().join(" ");
 restoreCachedVisuals().catch(() => {});
 
-async function generateVisualFor(index, customPrompt) {
+async function generateVisualFromHorde(index, customPrompt) {
   const prompt = (customPrompt || makeVisualPrompt(getScenes()[index] || "", index)).trim();
   const shape = $("visualShape").value;
   const cacheKey = visualCacheKey(prompt, shape);
@@ -1132,7 +1132,102 @@ async function generateVisualFor(index, customPrompt) {
   $("visualStatus").textContent = "AI visual generated for scene " + (index + 1) + " · " + (result.generations[0].model || "community model") + ". It is ready for the video renderer.";
 }
 
-async function generateSelectedVisuals(allScenes) {
+function visualSearchTerms(scene) {
+  const title = $("title").value || "";
+  return (title + " " + scene).replace(/[^a-z0-9 ]/gi," ").split(/\\s+/).filter(w=>w.length>2).slice(0,12).join(" ");
+}
+async function findCommonsVisual(scene) {
+  const q = visualSearchTerms(scene);
+  const endpoint = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" +
+    encodeURIComponent(q) + "&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1200&format=json&origin=*";
+  const response = await fetch(endpoint);
+  if (!response.ok) throw new Error("Wikimedia search unavailable ("+response.status+").");
+  const data = await response.json();
+  const pages = Object.values((data.query && data.query.pages) || {});
+  const allowed = pages.map(p => ({page:p, info:p.imageinfo && p.imageinfo[0]})).filter(x => {
+    const m=x.info && x.info.extmetadata || {};
+    const license=((m.LicenseShortName && m.LicenseShortName.value)||"").toLowerCase();
+    return x.info && x.info.thumburl && (license.includes("creative commons") || license.includes("public domain") || license==="cc0");
+  });
+  for (const item of allowed) {
+    const info=item.info, meta=info.extmetadata||{};
+    try {
+      const asset=await fetch(info.thumburl);
+      if(!asset.ok) continue;
+      const blob=await asset.blob();
+      if(!blob.type.startsWith("image/")) continue;
+      return {
+        blob,
+        model:"Wikimedia Commons",
+        attribution:{
+          title:item.page.title || "Untitled image",
+          artist:(meta.Artist && meta.Artist.value || "Author not listed").replace(/<[^>]*>/g,"").slice(0,300),
+          license:(meta.LicenseShortName && meta.LicenseShortName.value)||"Licence details on source page",
+          source:info.descriptionurl || info.url
+        }
+      };
+    } catch (_) {}
+  }
+  return null;
+}
+async function makeLocalSceneGraphic(scene,index) {
+  const [w,h] = $("visualShape").value==="landscape" ? [960,640] : $("visualShape").value==="square" ? [800,800] : [640,960];
+  const c=document.createElement("canvas"); c.width=w; c.height=h;
+  const g=c.getContext("2d");
+  const grad=g.createLinearGradient(0,0,w,h); grad.addColorStop(0,"#183b62"); grad.addColorStop(.55,"#081a31"); grad.addColorStop(1,"#030914");
+  g.fillStyle=grad; g.fillRect(0,0,w,h);
+  for(let i=0;i<9;i++){g.beginPath();g.strokeStyle="rgba(125,180,235,"+(.08+i*.008)+")";g.lineWidth=3;g.arc(w*.78,h*.22,Math.min(w,h)*(.12+i*.065),0,Math.PI*2);g.stroke();}
+  g.save(); g.translate(w*.5,h*.49);
+  g.fillStyle="#111b29"; g.strokeStyle="#9cb8d5"; g.lineWidth=Math.max(3,w*.006);
+  g.beginPath(); g.moveTo(-w*.39,h*.06); g.lineTo(-w*.31,-h*.08); g.lineTo(-w*.16,-h*.14); g.lineTo(-w*.07,-h*.22); g.lineTo(w*.19,-h*.22); g.lineTo(w*.31,-h*.10); g.lineTo(w*.39,h*.04); g.lineTo(w*.36,h*.13); g.lineTo(-w*.36,h*.13); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle="#050a12"; for(const x of [-.25,.25]){g.beginPath();g.arc(w*x,h*.12,w*.075,0,Math.PI*2);g.fill();g.stroke();}
+  g.restore();
+  g.fillStyle="#f1c76b";g.fillRect(w*.09,h*.78,w*.16,6);
+  g.fillStyle="#f4f7fc";g.font="700 "+Math.round(w*.045)+"px Arial";
+  const words=scene.split(/\\s+/); let line="", y=h*.84;
+  for(const word of words){const test=line?line+" "+word:word;if(g.measureText(test).width>w*.82){g.fillText(line,w*.09,y);y+=w*.06;line=word;}else line=test;}
+  if(line)g.fillText(line,w*.09,y);
+  g.fillStyle="#a8c2e4";g.font="18px monospace";g.fillText("INFINITY • ORIGINAL LOCAL GRAPHIC",w*.09,h*.95);
+  return await new Promise(resolve=>c.toBlob(resolve,"image/png"));
+}
+async function installVisualAsset(index, blob, model, prompt, attribution) {
+  const url=URL.createObjectURL(blob), image=new Image();
+  await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=url;});
+  generatedImages.set(index,image); generatedVisualUrls.push(url);
+  if(window.InfinityProject) window.InfinityProject.setVisualReady(index);
+  await saveCachedVisual(visualCacheKey(prompt,$("visualShape").value),blob,model);
+  if(attribution) await saveProjectAsset("visual-credit-"+index,new Blob([JSON.stringify(attribution)],{type:"application/json"}),{...attribution,scene:index});
+  const credit=$("visualCredit");
+  if(credit) credit.textContent = attribution ? ("Scene "+(index+1)+" source: "+attribution.title+" · "+attribution.artist+" · "+attribution.license+". Source page: "+attribution.source) : (model==="Infinity Local Graphics" ? "Scene "+(index+1)+": original graphic created locally by Infinity Studio." : "Scene "+(index+1)+": "+model+".");
+  clearExport(); drawScene(index);
+  if(Number($("visualScene").value)===index){$("visualPreview").src=url;$("visualPreviewWrap").classList.remove("hidden");}
+  return url;
+}
+async function generateVisualFor(index, customPrompt, allowQueue=false) {
+  const scene=getScenes()[index] || "";
+  const prompt=(customPrompt || makeVisualPrompt(scene,index)).trim();
+  const shape=$("visualShape").value, key=visualCacheKey(prompt,shape);
+  if(generatedImages.has(index)){ $("visualStatus").textContent="Scene "+(index+1)+" already has an image. Reusing it instantly."; return; }
+  const cached=await readCachedVisual(key);
+  if(cached && cached.blob){await installVisualAsset(index,cached.blob,cached.model||"Saved library",prompt,cached.attribution);$("visualStatus").textContent="Scene "+(index+1)+" restored from the on-device library. No queue.";return;}
+  if(!prompt) throw new Error("Write a visual prompt first.");
+  $("visualStatus").textContent="Searching reusable, openly licensed images for scene "+(index+1)+"…";
+  try {
+    const found=await findCommonsVisual(scene);
+    if(found){await installVisualAsset(index,found.blob,found.model,prompt,found.attribution);$("visualStatus").textContent="Scene "+(index+1)+" sourced from Wikimedia Commons · "+found.attribution.license+". Attribution saved with the project.";return;}
+  } catch(error) { $("visualStatus").textContent="Online image search unavailable; creating a local visual instead…"; }
+  if(!allowQueue){
+    $("visualStatus").textContent="No suitable openly licensed image found. Creating an original local scene graphic — no AI queue.";
+    const blob=await makeLocalSceneGraphic(scene,index);
+    if(!blob) throw new Error("This browser could not create a local scene graphic.");
+    await installVisualAsset(index,blob,"Infinity Local Graphics",prompt,null);
+    $("visualStatus").textContent="Scene "+(index+1)+" created locally. No queue, API key or paid credits used.";
+    return;
+  }
+  await generateVisualFromHorde(index,prompt);
+}
+
+async function generateSelectedVisuals(allScenes, allowQueue=false) {
   if (visualBusy) return;
   const scenesNow = getScenes();
   if (!scenesNow.length) {
@@ -1142,11 +1237,12 @@ async function generateSelectedVisuals(allScenes) {
   visualBusy = true;
   $("generateVisualBtn").disabled = true;
   $("generateAllVisualsBtn").disabled = true;
+  if ($("generateQueuedVisualBtn")) $("generateQueuedVisualBtn").disabled = true;
   try {
     const indexes = allScenes ? scenesNow.map((_, index) => index) : [Number($("visualScene").value) || 0];
     for (const index of indexes) {
       const prompt = !allScenes && index === Number($("visualScene").value) ? $("visualPrompt").value : makeVisualPrompt(scenesNow[index], index);
-      await generateVisualFor(index, prompt);
+      await generateVisualFor(index, prompt, allowQueue);
     }
     $("visualStatus").textContent = "Visual generation complete. " + generatedImages.size + " scene visual(s) are ready.";
   } catch (error) {
@@ -1155,10 +1251,12 @@ async function generateSelectedVisuals(allScenes) {
     visualBusy = false;
     $("generateVisualBtn").disabled = false;
     $("generateAllVisualsBtn").disabled = false;
+    if ($("generateQueuedVisualBtn")) $("generateQueuedVisualBtn").disabled = false;
   }
 }
 $("generateVisualBtn").addEventListener("click", () => generateSelectedVisuals(false));
 $("generateAllVisualsBtn").addEventListener("click", () => generateSelectedVisuals(true));
+if ($("generateQueuedVisualBtn")) $("generateQueuedVisualBtn").addEventListener("click", () => generateSelectedVisuals(false, true));
 
 
 function makeMovingPrompt(scene, index) {
