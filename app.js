@@ -594,9 +594,17 @@ async function generateVisualFor(index, customPrompt) {
   $("visualStatus").textContent = "AI visual generated for scene " + (index + 1) + " · " + (result.generations[0].model || "community model") + ". It is ready for the video renderer.";
 }
 
-function visualSearchTerms(scene) {
-  const title = $("title").value || "";
-  return (title + " " + scene).replace(/[^a-z0-9 ]/gi," ").split(/\s+/).filter(w=>w.length>2).slice(0,12).join(" ");
+function visualSearchTerms(scene, index = 0) {
+  const exactQueries = [
+    "Toyota GR GT prototype front three quarter",
+    "Toyota GR GT prototype side profile",
+    "Toyota GR GT 4.0 V8 engine",
+    "Toyota GR GT hybrid rear transaxle",
+    "Toyota GR GT prototype track test",
+    "Toyota GR GT all aluminium frame chassis",
+    "Toyota GR GT prototype rear three quarter"
+  ];
+  return exactQueries[index] || "Toyota GR GT prototype " + String(scene || "").slice(0, 70);
 }
 async function findCommonsVisual(scene) {
   const q = visualSearchTerms(scene);
@@ -609,7 +617,10 @@ async function findCommonsVisual(scene) {
   const allowed = pages.map(p => ({page:p, info:p.imageinfo && p.imageinfo[0]})).filter(x => {
     const m=x.info && x.info.extmetadata || {};
     const license=((m.LicenseShortName && m.LicenseShortName.value)||"").toLowerCase();
-    return x.info && x.info.thumburl && (license.includes("creative commons") || license.includes("public domain") || /^cc\b/.test(license) || license==="cc0");
+    const title=String(x.page.title || "").toLowerCase();
+    const exactCar=title.includes("gr gt") && !title.includes("gr gt3") && !title.includes("supra") && !title.includes("gr86") && !title.includes("lexus");
+    const reusable=license.includes("creative commons") || license.includes("public domain") || /^cc\\b/.test(license) || license==="cc0";
+    return x.info && x.info.thumburl && exactCar && reusable;
   });
   for (const item of allowed) {
     const info=item.info, meta=info.extmetadata||{};
@@ -675,16 +686,11 @@ async function generateVisualFor(index, customPrompt, allowQueue=false) {
   if(!prompt) throw new Error("Write a visual prompt first.");
   $("visualStatus").textContent="Searching reusable, openly licensed images for scene "+(index+1)+"…";
   try {
-    const found=await findCommonsVisual(scene);
+    const found=await findCommonsVisual(scene,index);
     if(found){await installVisualAsset(index,found.blob,found.model,prompt,found.attribution);$("visualStatus").textContent="Scene "+(index+1)+" sourced from Wikimedia Commons · "+found.attribution.license+". Attribution saved with the project.";return;}
-  } catch(error) { $("visualStatus").textContent="Online image search unavailable; creating a local visual instead…"; }
+  } catch(error) { $("visualStatus").textContent="Licensed GR GT photo search unavailable: "+error.message; }
   if(!allowQueue){
-    $("visualStatus").textContent="No suitable openly licensed image found. Creating an original local scene graphic — no AI queue.";
-    const blob=await makeLocalSceneGraphic(scene,index);
-    if(!blob) throw new Error("This browser could not create a local scene graphic.");
-    await installVisualAsset(index,blob,"Infinity Local Graphics",prompt,null);
-    $("visualStatus").textContent="Scene "+(index+1)+" created locally. No queue, API key or paid credits used.";
-    return;
+    throw new Error("No verified, openly licensed photo of the actual GR GT was found for scene "+(index+1)+". The studio will not substitute a fake car illustration. Add an authorized Toyota GR GT photo or retry the source search.");
   }
   await generateVisualFromHorde(index,prompt);
 }
