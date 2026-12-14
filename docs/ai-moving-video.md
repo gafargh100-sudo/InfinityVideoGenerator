@@ -8,6 +8,7 @@ Infinity Video Generator's moving-footage adapter calls the Agnes Video 2.5 Flas
 - Model: `agnes-video-2.5-flash` only
 - Polling: `https://apihub.agnes-ai.com/agnesapi?video_id={id}&model_name=agnes-video-2.5-flash`
 - Output: 720P; aspect ratio 16:9; one clip per scene; 4–12 seconds per clip.
+- The app paces task creation to at most one request per minute for the free-key limit.
 - The app does not fall back to `agnes-video-2.5` or any other paid model.
 
 Official documentation:
