@@ -15,6 +15,7 @@ class IdParser(HTMLParser):
 
 html = (ROOT / "index.html").read_text(encoding="utf-8")
 js = (ROOT / "app.js").read_text(encoding="utf-8")
+project_js = (ROOT / "project.js").read_text(encoding="utf-8")
 parser = IdParser()
 parser.feed(html)
 
@@ -30,3 +31,9 @@ assert 'MediaRecorder' in js and 'captureStream' in js, "Browser video recording
 assert 'youtube.upload' in js and 'uploadType=resumable' in js, "YouTube upload path missing."
 
 print(f"Smoke checks passed: {len(lookups)} DOM lookups found; parser, renderer and upload hooks present.")
+
+# Production timeline and local project persistence.
+assert 'id="timeline"' in html and 'id="saveProjectBtn"' in html, "Production timeline controls missing."
+assert 'localStorage.setItem' in project_js and 'localStorage.getItem' in project_js, "Local project save/restore missing."
+assert 'getSceneDurations' in project_js and 'getSceneDurations()' in js, "Per-scene duration wiring missing."
+assert 'Move scene up' in project_js and 'Move scene down' in project_js, "Scene reorder controls missing."
