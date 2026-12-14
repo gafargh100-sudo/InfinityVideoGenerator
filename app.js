@@ -13,6 +13,7 @@ const generatedImages = new Map();
 const generatedVisualUrls = [];
 let visualBusy = false;
 let videoBlob = null;
+let approvedVideoBlob = null;
 let videoUrl = null;
 let accessToken = null;
 let tokenClient = null;
@@ -32,7 +33,11 @@ function dimensions() {
 
 function clearExport() {
   videoBlob = null;
+  approvedVideoBlob = null;
   $("uploadBtn").disabled = true;
+  if ($("reviewConfirmed")) $("reviewConfirmed").checked = false;
+  if ($("approveVideoBtn")) $("approveVideoBtn").disabled = true;
+  if ($("approvalStatus")) $("approvalStatus").textContent = "Project changed or export cleared. Render again and review the new version.";
   $("download").classList.add("hidden");
   if (videoUrl) URL.revokeObjectURL(videoUrl);
   videoUrl = null;
@@ -571,8 +576,11 @@ async function renderVideo() {
     $("download").download = ($("title").value || "infinity-video")
       .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".webm";
     $("download").classList.remove("hidden");
-    $("uploadBtn").disabled = !accessToken;
-    $("renderStatus").textContent = "Render complete · " + (videoBlob.size / 1048576).toFixed(1) + " MB WebM. Download it or upload it to YouTube.";
+    $("uploadBtn").disabled = true;
+    $("reviewConfirmed").checked = false;
+    $("approveVideoBtn").disabled = false;
+    $("approvalStatus").textContent = "Render ready. Watch the complete video, check its facts and sources, then approve this exact version.";
+    $("renderStatus").textContent = "Render complete · " + (videoBlob.size / 1048576).toFixed(1) + " MB WebM. Review is required before upload.";
   } catch (error) {
     if (recorder && recorder.state !== "inactive") {
       try { recorder.stop(); } catch (_) {}
@@ -616,7 +624,7 @@ function connectYouTube() {
       }
       accessToken = response.access_token;
       $("connection").textContent = "Connected for this browser session. Reconnect if authorization expires.";
-      $("uploadBtn").disabled = !videoBlob;
+      $("uploadBtn").disabled = !(videoBlob && approvedVideoBlob === videoBlob);
     }
   });
   tokenClient.requestAccessToken({ prompt: "consent" });
@@ -625,8 +633,8 @@ function connectYouTube() {
 $("connectBtn").addEventListener("click", connectYouTube);
 
 async function uploadYouTube() {
-  if (!accessToken || !videoBlob) {
-    $("uploadStatus").textContent = "Connect YouTube and render the current project first.";
+  if (!accessToken || !videoBlob || approvedVideoBlob !== videoBlob) {
+    $("uploadStatus").textContent = "Connect YouTube, render the current project, and approve that exact render first.";
     return;
   }
   const title = $("title").value.trim();
@@ -635,6 +643,7 @@ async function uploadYouTube() {
     return;
   }
 
+  if (!window.confirm("Final check: do you approve uploading this exact video to your connected YouTube channel with the selected visibility: " + $("privacy").value.toUpperCase() + "?")) return;
   $("uploadBtn").disabled = true;
   $("uploadStatus").textContent = "Starting YouTube upload…";
 
@@ -690,6 +699,20 @@ async function uploadYouTube() {
     $("uploadBtn").disabled = !accessToken || !videoBlob;
   }
 }
+
+$("reviewConfirmed").addEventListener("change", () => {
+  $("approveVideoBtn").disabled = !videoBlob || !$("reviewConfirmed").checked;
+});
+$("approveVideoBtn").addEventListener("click", () => {
+  if (!videoBlob || !$("reviewConfirmed").checked) {
+    $("approvalStatus").textContent = "Watch and confirm the rendered video before approving.";
+    return;
+  }
+  approvedVideoBlob = videoBlob;
+  $("approvalStatus").textContent = "Approved for upload · this approval is tied to the current rendered video.";
+  $("uploadBtn").disabled = !accessToken;
+  $("uploadStatus").textContent = accessToken ? "Approved video ready. Press Publish and confirm once more." : "Approved. Connect your YouTube channel when ready to publish.";
+});
 
 $("uploadBtn").addEventListener("click", uploadYouTube);
 
