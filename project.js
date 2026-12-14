@@ -4,7 +4,7 @@
   const host = $("timeline");
   if (!script || !host) return;
 
-  const STORAGE_KEY = "infinity-video-project-v1";
+  const STORAGE_KEY = "infinity-video-project-v2";
   const defaults = { title: $("title").value, script: script.value, format: $("format").value, duration: $("duration").value, description: $("description").value };
   let durations = [];
   let transitions = [];
