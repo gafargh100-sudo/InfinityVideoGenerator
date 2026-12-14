@@ -11,6 +11,11 @@ let ttsLoading = false;
 let narrationPreviewUrl = null;
 const generatedImages = new Map();
 const generatedVisualUrls = [];
+const generatedVideos = new Map();
+let activeVideoElements = new Map();
+let agnesApiKey = "";
+let movingVideoBusy = false;
+let movingVideoPreviewUrl = null;
 let visualBusy = false;
 let videoBlob = null;
 let approvedVideoBlob = null;
@@ -85,17 +90,22 @@ function drawScene(index, progress = 0, transition = "cut") {
     ctx.stroke();
   }
 
-  const image = generatedImages.get(index) || (images.length ? images[index % images.length] : null);
+  const movingClip = activeVideoElements.get(index);
+  const image = movingClip || generatedImages.get(index) || (images.length ? images[index % images.length] : null);
   if (image) {
-    const boxY = h * .10, boxH = h * .56;
-    const scale = Math.max(w / image.width, boxH / image.height) * (1 + progress * .08);
-    const iw = image.width * scale, ih = image.height * scale;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, boxY, w, boxH);
-    ctx.clip();
-    ctx.drawImage(image, (w - iw) / 2, boxY + (boxH - ih) / 2, iw, ih);
-    ctx.restore();
+    const imageWidth = movingClip ? movingClip.videoWidth : image.width;
+    const imageHeight = movingClip ? movingClip.videoHeight : image.height;
+    if (imageWidth && imageHeight) {
+      const boxY = h * .10, boxH = h * .56;
+      const scale = Math.max(w / imageWidth, boxH / imageHeight) * (1 + progress * .08);
+      const iw = imageWidth * scale, ih = imageHeight * scale;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, boxY, w, boxH);
+      ctx.clip();
+      ctx.drawImage(image, (w - iw) / 2, boxY + (boxH - ih) / 2, iw, ih);
+      ctx.restore();
+    }
   }
 
   const text = scenes[index] || "Create your next story with Infinity Video Generator.";
@@ -315,6 +325,7 @@ function populateVisualScenes() {
   const chosen = Math.min(Number.isFinite(previous) ? previous : 0, Math.max(0, scenesNow.length - 1));
   select.value = String(chosen);
   $("visualPrompt").value = scenesNow.length ? makeVisualPrompt(scenesNow[chosen]) : "";
+  populateMovingScenes();
 }
 $("visualScene").addEventListener("change", () => {
   const sceneIndex = Number($("visualScene").value);
@@ -430,6 +441,174 @@ $("generateVisualBtn").addEventListener("click", () => generateSelectedVisuals(f
 $("generateAllVisualsBtn").addEventListener("click", () => generateSelectedVisuals(true));
 
 
+function makeMovingPrompt(scene, index) {
+  const car = "A dark graphite metallic Toyota GR GT-inspired prototype sports coupe, long front bonnet, low roof, wide muscular fenders, aggressive aerodynamic bodywork, front-engine rear-wheel-drive proportions, realistic premium automotive design. Keep the same car identity and paint colour throughout. This is an AI-generated illustrative concept, not documentary footage and not a claim to show the exact production vehicle. ";
+  const shots = [
+    "Opening hero reveal: the car emerges from deep shadow inside a dramatic modern motorsport studio, slow low-angle camera dolly toward its front three-quarter stance, subtle light sweep across the body, cinematic reveal.",
+    "Exterior design showcase: smooth camera orbit from front three-quarter to side profile, emphasize the long bonnet, low roofline, wide stance and aerodynamic sculpting, premium automotive commercial cinematography.",
+    "Powertrain visualization: cinematic technical visualization of a four-litre twin-turbo V8 engine, close mechanical details, turbochargers and moving components, controlled studio lighting, precise realistic engineering aesthetic, no text or labels.",
+    "Hybrid drivetrain visualization: close-up technical cutaway of a rear transaxle and integrated electric motor, gears and mechanical components moving, camera gliding through the assembly, clearly illustrative CGI.",
+    "Performance sequence: the same graphite prototype accelerates hard along a closed proving-ground circuit, low tracking camera follows the car through a fast corner, wheel motion and realistic road reflections, no public-road danger.",
+    "Engineering sequence: camera glides across a lightweight all-aluminium vehicle frame, suspension mounting points and structural details in an advanced engineering studio, metallic reflections, realistic technical visualization.",
+    "Final hero shot: the same prototype drives past camera on a race circuit at golden hour, then settles into a dramatic front three-quarter beauty shot, premium cinematic commercial finish."
+  ];
+  const shot = shots[index] || ("Cinematic automotive shot illustrating " + scene);
+  return car + shot + " Photorealistic motion, stable geometry, coherent vehicle proportions, smooth natural camera movement, crisp detail, realistic lighting, no subtitles, no text, no watermark, no extra wheels, no distorted bodywork.";
+}
+
+function populateMovingScenes() {
+  const scenesNow = getScenes();
+  const select = $("videoScene");
+  const previous = Number(select.value);
+  select.replaceChildren();
+  scenesNow.forEach((scene, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = "Scene " + (index + 1) + " — " + scene.slice(0, 44);
+    select.append(option);
+  });
+  const chosen = Math.min(Number.isFinite(previous) ? previous : 0, Math.max(0, scenesNow.length - 1));
+  select.value = String(chosen);
+  $("videoPrompt").value = scenesNow.length ? makeMovingPrompt(scenesNow[chosen], chosen) : "";
+}
+$("videoScene").addEventListener("change", () => {
+  const index = Number($("videoScene").value);
+  const scene = getScenes()[index];
+  $("videoPrompt").value = scene ? makeMovingPrompt(scene, index) : "";
+  const clip = generatedVideos.get(index);
+  if (clip) {
+    $("movingVideoPreview").src = clip.url;
+    $("movingVideoPreview").classList.remove("hidden");
+    $("downloadMovingScene").href = clip.url;
+    $("downloadMovingScene").classList.remove("hidden");
+  } else {
+    $("movingVideoPreview").classList.add("hidden");
+    $("downloadMovingScene").classList.add("hidden");
+  }
+});
+$("script").addEventListener("input", populateMovingScenes);
+$("agnesApiKey").addEventListener("input", event => { agnesApiKey = event.target.value.trim(); });
+$("agnesApiKey").addEventListener("change", event => { agnesApiKey = event.target.value.trim(); });
+$("clearAgnesKeyBtn").addEventListener("click", () => {
+  agnesApiKey = "";
+  $("agnesApiKey").value = "";
+  $("movingVideoStatus").textContent = "Agnes API key cleared from this page session.";
+});
+
+async function generateMovingClip(index, prompt) {
+  if (!agnesApiKey) throw new Error("Enter your free Agnes API key first. It is not stored by the app.");
+  if (!$("agnesFreePriceConfirmed").checked) throw new Error("Confirm that your Agnes account currently shows $0 per second for Video 2.5 Flash.");
+  const seconds = String($("videoDuration").value || "12");
+  const status = $("movingVideoStatus");
+  status.textContent = "Submitting AI video scene " + (index + 1) + " of " + getScenes().length + " to Agnes Video 2.5 Flash…";
+  const createResponse = await fetch("https://apihub.agnes-ai.com/v1/videos", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + agnesApiKey,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      model: "agnes-video-2.5-flash",
+      prompt,
+      seconds,
+      mode: "text",
+      size: "720P",
+      aspect_ratio: "16:9",
+      n: 1
+    })
+  });
+  const created = await createResponse.json().catch(() => ({}));
+  if (!createResponse.ok) {
+    const detail = created.detail || created.error?.message || created.message || "HTTP " + createResponse.status;
+    throw new Error("Agnes video request failed: " + detail);
+  }
+  const videoId = created.video_id;
+  if (!videoId) throw new Error("Agnes did not return a video_id. No clip was added.");
+
+  const started = Date.now();
+  let result = null;
+  while (Date.now() - started < 30 * 60 * 1000) {
+    await new Promise(resolve => setTimeout(resolve, 5000));
+    const pollUrl = "https://apihub.agnes-ai.com/agnesapi?video_id=" + encodeURIComponent(videoId) + "&model_name=agnes-video-2.5-flash";
+    const pollResponse = await fetch(pollUrl, {
+      headers: { "Authorization": "Bearer " + agnesApiKey }
+    });
+    result = await pollResponse.json().catch(() => ({}));
+    if (!pollResponse.ok) throw new Error("Agnes status check failed: " + (result.detail || result.message || pollResponse.status));
+    if (result.status === "failed") throw new Error(result.error || "Agnes could not generate this scene.");
+    if (result.status === "completed") break;
+    const progress = Number(result.progress);
+    status.textContent = "Generating scene " + (index + 1) + " · " + (Number.isFinite(progress) ? progress + "%" : "waiting") + " · free community trial queue.";
+  }
+  if (!result || result.status !== "completed" || !result.url) {
+    throw new Error("This video scene did not finish within 30 minutes. You can retry it later.");
+  }
+
+  status.textContent = "Downloading completed AI footage for scene " + (index + 1) + "…";
+  const fileResponse = await fetch(result.url, { mode: "cors" });
+  if (!fileResponse.ok) throw new Error("Could not download the generated video file (HTTP " + fileResponse.status + ").");
+  const sourceBlob = await fileResponse.blob();
+  if (!sourceBlob.size) throw new Error("Agnes returned an empty video file.");
+  const videoBlob = sourceBlob.type.startsWith("video/") ? sourceBlob : new Blob([sourceBlob], { type: "video/mp4" });
+  const objectUrl = URL.createObjectURL(videoBlob);
+  const preview = document.createElement("video");
+  preview.preload = "metadata";
+  preview.playsInline = true;
+  preview.src = objectUrl;
+  await new Promise((resolve, reject) => {
+    preview.onloadedmetadata = resolve;
+    preview.onerror = () => reject(new Error("The generated MP4 could not be opened in this browser."));
+  });
+  const previous = generatedVideos.get(index);
+  if (previous?.url) URL.revokeObjectURL(previous.url);
+  generatedVideos.set(index, { blob: videoBlob, url: objectUrl, duration: preview.duration });
+  if (window.InfinityProject) window.InfinityProject.setVideoReady(index);
+  clearExport();
+  if (Number($("videoScene").value) === index) {
+    $("movingVideoPreview").src = objectUrl;
+    $("movingVideoPreview").classList.remove("hidden");
+    $("downloadMovingScene").href = objectUrl;
+    $("downloadMovingScene").classList.remove("hidden");
+  }
+  status.textContent = "Actual AI-generated moving footage ready for scene " + (index + 1) + " · " + preview.duration.toFixed(1) + " seconds · 720P.";
+}
+
+async function generateMovingScenes(allScenes) {
+  if (movingVideoBusy) return;
+  const scenesNow = getScenes();
+  if (!scenesNow.length) {
+    $("movingVideoStatus").textContent = "Add scene captions before generating moving footage.";
+    return;
+  }
+  if (!agnesApiKey) {
+    $("movingVideoStatus").textContent = "Enter your free Agnes API key. The key stays in memory and is never saved.";
+    return;
+  }
+  if (!$("agnesFreePriceConfirmed").checked) {
+    $("movingVideoStatus").textContent = "Check your Agnes dashboard and confirm the current $0/sec Flash price before generating.";
+    return;
+  }
+  movingVideoBusy = true;
+  $("generateMovingSceneBtn").disabled = true;
+  $("generateAllMovingScenesBtn").disabled = true;
+  try {
+    const indexes = allScenes ? scenesNow.map((_, index) => index) : [Number($("videoScene").value) || 0];
+    for (const index of indexes) {
+      const prompt = allScenes ? makeMovingPrompt(scenesNow[index], index) : $("videoPrompt").value.trim();
+      await generateMovingClip(index, prompt);
+    }
+    $("movingVideoStatus").textContent = "Moving footage generation complete · " + generatedVideos.size + " of " + scenesNow.length + " scenes have AI video.";
+  } catch (error) {
+    $("movingVideoStatus").textContent = "AI video generation stopped: " + error.message;
+  } finally {
+    movingVideoBusy = false;
+    $("generateMovingSceneBtn").disabled = false;
+    $("generateAllMovingScenesBtn").disabled = false;
+  }
+}
+$("generateMovingSceneBtn").addEventListener("click", () => generateMovingScenes(false));
+$("generateAllMovingScenesBtn").addEventListener("click", () => generateMovingScenes(true));
+
 
 $("format").addEventListener("change", () => { markProjectChanged(); setCanvas(); });
 ["title", "script", "duration", "description", "privacy", "kids", "musicVolume", "narrationVolume", "generatedMusic"].forEach(id => {
@@ -467,11 +646,28 @@ async function renderVideo() {
   let audioContext = null;
   const audioElements = [];
   const audioObjectUrls = [];
+  const renderVideoElements = new Map();
   let musicNodes = [];
   let recorder = null;
 
   try {
-    if (audioFile || narrationAudioFile || $("generatedMusic").checked) {
+    for (const [index, clip] of generatedVideos) {
+      const video = document.createElement("video");
+      video.preload = "auto";
+      video.playsInline = true;
+      video.loop = true;
+      const renderUrl = URL.createObjectURL(clip.blob);
+      audioObjectUrls.push(renderUrl);
+      video.src = renderUrl;
+      await new Promise((resolve, reject) => {
+        video.oncanplay = resolve;
+        video.onerror = () => reject(new Error("AI video scene " + (index + 1) + " could not be decoded for rendering."));
+        video.load();
+      });
+      renderVideoElements.set(index, video);
+    }
+    activeVideoElements = renderVideoElements;
+    if (audioFile || narrationAudioFile || $("generatedMusic").checked || generatedVideos.size) {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) throw new Error("Audio production is not supported by this browser.");
       audioContext = new AudioContextClass();
@@ -495,6 +691,13 @@ async function renderVideo() {
       const voiceLevel = Math.max(0, Math.min(100, Number($("narrationVolume").value) || 0)) / 100;
       if (audioFile) await addFileTrack(audioFile, true, musicLevel);
       if (narrationAudioFile) await addFileTrack(narrationAudioFile, false, voiceLevel);
+      for (const video of activeVideoElements.values()) {
+        const source = audioContext.createMediaElementSource(video);
+        const videoGain = audioContext.createGain();
+        videoGain.gain.value = 0.7;
+        source.connect(videoGain).connect(destination);
+        audioElements.push(video);
+      }
 
       if ($("generatedMusic").checked) {
         const master = audioContext.createGain();
@@ -554,6 +757,11 @@ async function renderVideo() {
     const frameDelay = 1000 / 30;
 
     for (let i = 0; i < scenes.length; i++) {
+      const movingVideo = renderVideoElements.get(i);
+      if (movingVideo) {
+        movingVideo.currentTime = 0;
+        await movingVideo.play();
+      }
       const secondsPerScene = Number(sceneDurations[i]) || defaultDuration;
       const sceneStart = performance.now();
       while (performance.now() - sceneStart < secondsPerScene * 1000) {
@@ -562,6 +770,7 @@ async function renderVideo() {
         $("renderStatus").textContent = "Rendering scene " + (i + 1) + " of " + scenes.length + "…";
         await new Promise(resolve => setTimeout(resolve, frameDelay));
       }
+      if (movingVideo) movingVideo.pause();
     }
 
     recorder.stop();
@@ -586,6 +795,8 @@ async function renderVideo() {
     $("renderStatus").textContent = "Render error: " + error.message;
   } finally {
     audioElements.forEach(element => { element.pause(); element.src = ""; });
+    renderVideoElements.forEach(element => { element.pause(); element.src = ""; });
+    activeVideoElements = new Map();
     audioObjectUrls.forEach(url => URL.revokeObjectURL(url));
     musicNodes.forEach(node => { if (typeof node.stop === "function") node.stop(); else { try { node.stop(); } catch (_) {} } });
     stream.getTracks().forEach(track => track.stop());
@@ -715,5 +926,6 @@ $("uploadBtn").addEventListener("click", uploadYouTube);
 
 scenes = getScenes();
 populateVisualScenes();
+populateMovingScenes();
 setCanvas();
 updateCount();
