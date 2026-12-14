@@ -59,3 +59,9 @@ assert 'getSceneTransitions' in project_js and 'sceneTransitions' in project_js,
 assert 'setVisualReady' in project_js and 'AI visual ready' in project_js, "Visual readiness state missing."
 assert 'sceneTransitions[i] || "cut"' in js and 'transition === "fade"' in js, "Scene transition renderer wiring missing."
 assert 'musicVolume' in js and 'narrationVolume' in js, "Audio mix levels not wired into render."
+
+# On-device neural narration.
+for control in ["neuralVoice", "generateNeuralNarrationBtn", "narrationPreview", "downloadNarration"]:
+    assert f'id="{control}"' in html, f"Missing neural narration control: {control}"
+assert "kokoro-js@1.2.1" in js and "KokoroTTS.from_pretrained" in js, "On-device neural TTS adapter missing."
+assert "rawAudioToWavBlob" in js and "narrationAudioFile = new File" in js, "Generated speech is not connected to the render audio track."
