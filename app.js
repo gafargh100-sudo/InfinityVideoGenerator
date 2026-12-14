@@ -607,7 +607,7 @@ function visualSearchTerms(scene, index = 0) {
     "Toyota GR GT prototype rear view Osaka Auto Messe 2026",
     "Toyota GR GT prototype rear three quarter Osaka Auto Messe 2026",
     "Toyota GR GT prototype front view Osaka Auto Messe 2026",
-    "Toyota GR GT prototype rear view Osaka Auto Messe 2026"
+    "Toyota GR GT prototype rear three quarter view2 Osaka Auto Messe 2026"
   ];
   return exactQueries[index] || "Toyota GR GT prototype " + String(scene || "").slice(0, 70);
 }
