@@ -18,6 +18,6 @@ jobs:
         with:
           python-version: "3.x"
       - name: Check JavaScript syntax
-        run: node --check app.js
+        run: node --check app.js && node --check project.js
       - name: Check page and editor wiring
         run: python tests/smoke.py
