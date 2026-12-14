@@ -1147,7 +1147,7 @@ async function findCommonsVisual(scene) {
   const allowed = pages.map(p => ({page:p, info:p.imageinfo && p.imageinfo[0]})).filter(x => {
     const m=x.info && x.info.extmetadata || {};
     const license=((m.LicenseShortName && m.LicenseShortName.value)||"").toLowerCase();
-    return x.info && x.info.thumburl && (license.includes("creative commons") || license.includes("public domain") || /^cc\\b/.test(license) || license==="cc0");
+    return x.info && x.info.thumburl && (license.includes("creative commons") || license.includes("public domain") || /^cc\b/.test(license) || license==="cc0");
   });
   for (const item of allowed) {
     const info=item.info, meta=info.extmetadata||{};
