@@ -6,6 +6,9 @@ let images = [];
 let audioFile = null;
 let narrationAudioFile = null;
 let speechVoices = [];
+let ttsEngine = null;
+let ttsLoading = false;
+let narrationPreviewUrl = null;
 const generatedImages = new Map();
 const generatedVisualUrls = [];
 let visualBusy = false;
@@ -155,7 +158,17 @@ $("audio").addEventListener("change", event => {
 $("narrationAudio").addEventListener("change", event => {
   narrationAudioFile = event.target.files[0] || null;
   markProjectChanged();
-  $("audioStatus").textContent = narrationAudioFile ? "Narration track selected: " + narrationAudioFile.name : "Narration track removed.";
+  if (narrationPreviewUrl) URL.revokeObjectURL(narrationPreviewUrl);
+  narrationPreviewUrl = narrationAudioFile ? URL.createObjectURL(narrationAudioFile) : null;
+  if (narrationPreviewUrl) {
+    $("narrationPreview").src = narrationPreviewUrl;
+    $("narrationPreview").classList.remove("hidden");
+    $("downloadNarration").classList.add("hidden");
+  } else {
+    $("narrationPreview").removeAttribute("src");
+    $("narrationPreview").classList.add("hidden");
+  }
+  $("audioStatus").textContent = narrationAudioFile ? "Narration track selected: " + (narrationAudioFile.name || "generated narration") : "Narration track removed.";
 });
 
 function loadSpeechVoices() {
@@ -210,6 +223,71 @@ $("speakBtn").addEventListener("click", () => {
 $("stopSpeakBtn").addEventListener("click", () => {
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   $("audioStatus").textContent = "Voice preview stopped.";
+});
+
+function rawAudioToWavBlob(rawAudio) {
+  const samples = rawAudio.audio || rawAudio.data;
+  const sampleRate = rawAudio.sampling_rate || rawAudio.sample_rate || 24000;
+  if (!samples || !samples.length) throw new Error("The speech model returned no audio samples.");
+  const bytes = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(bytes);
+  const writeText = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
+  writeText(0, "RIFF"); view.setUint32(4, 36 + samples.length * 2, true); writeText(8, "WAVE");
+  writeText(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  writeText(36, "data"); view.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) {
+    const sample = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(44 + i * 2, sample < 0 ? sample * 32768 : sample * 32767, true);
+  }
+  return new Blob([bytes], { type: "audio/wav" });
+}
+
+$("generateNeuralNarrationBtn").addEventListener("click", async () => {
+  const text = $("narrationText").value.trim();
+  if (!text) {
+    $("audioStatus").textContent = "Add narration text before generating speech.";
+    return;
+  }
+  if (text.length > 3000) {
+    $("audioStatus").textContent = "For this first on-device release, keep narration under 3,000 characters.";
+    return;
+  }
+  if (ttsLoading) return;
+  ttsLoading = true;
+  $("generateNeuralNarrationBtn").disabled = true;
+  try {
+    if (!ttsEngine) {
+      $("audioStatus").textContent = "Loading the on-device Kokoro voice model. First use downloads about 90 MB; keep this page open…";
+      const module = await import("https://esm.sh/kokoro-js@1.2.1");
+      ttsEngine = await module.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
+        dtype: "q8",
+        device: "wasm"
+      });
+    }
+    $("audioStatus").textContent = "Generating neural narration on this device…";
+    const generated = await ttsEngine.generate(text, {
+      voice: $("neuralVoice").value || "am_michael",
+      speed: Number($("voiceRate").value) || 0.95
+    });
+    const blob = typeof generated.toBlob === "function" ? await generated.toBlob() : rawAudioToWavBlob(generated);
+    narrationAudioFile = new File([blob], "infinity-narration.wav", { type: "audio/wav" });
+    if (narrationPreviewUrl) URL.revokeObjectURL(narrationPreviewUrl);
+    narrationPreviewUrl = URL.createObjectURL(narrationAudioFile);
+    $("narrationPreview").src = narrationPreviewUrl;
+    $("narrationPreview").classList.remove("hidden");
+    $("downloadNarration").href = narrationPreviewUrl;
+    $("downloadNarration").classList.remove("hidden");
+    markProjectChanged();
+    $("audioStatus").textContent = "Neural narration generated locally · " + (blob.size / 1048576).toFixed(1) + " MB WAV. It is now attached to the video render.";
+  } catch (error) {
+    ttsEngine = null;
+    $("audioStatus").textContent = "Neural narration could not be generated: " + error.message + ". You can still use device voice preview or import a narration recording.";
+  } finally {
+    ttsLoading = false;
+    $("generateNeuralNarrationBtn").disabled = false;
+  }
 });
 
 function makeVisualPrompt(scene) {
