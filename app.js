@@ -159,6 +159,7 @@ async function restoreCachedVisuals() {
     if (image.naturalWidth) {
       generatedImages.set(i, image);
       generatedVisualUrls.push(url);
+      if (cached.attribution && $("visualCredit")) $("visualCredit").textContent = "Saved source: " + cached.attribution.title + " · " + cached.attribution.artist + " · " + cached.attribution.license + ". Source page: " + cached.attribution.source;
       if (window.InfinityProject) window.InfinityProject.setVisualReady(i);
       restored++;
     } else URL.revokeObjectURL(url);
