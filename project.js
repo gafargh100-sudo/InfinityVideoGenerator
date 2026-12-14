@@ -7,6 +7,8 @@
   const STORAGE_KEY = "infinity-video-project-v1";
   const defaults = { title: $("title").value, script: script.value, format: $("format").value, duration: $("duration").value, description: $("description").value };
   let durations = [];
+  let transitions = [];
+  let visualReady = [];
 
   function readScenes() {
     return script.value.split(/\n+/).map(text => text.trim()).filter(Boolean);
@@ -17,7 +19,8 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         title: $("title").value, script: script.value, format: $("format").value,
         duration: $("duration").value, description: $("description").value,
-        sceneDurations: durations
+        sceneDurations: durations,
+        sceneTransitions: transitions
       }));
       $("projectStatus").textContent = "Project saved on this device.";
     } catch (_) {
@@ -35,6 +38,7 @@
       if (typeof saved.duration === "string") $("duration").value = saved.duration;
       if (typeof saved.description === "string") $("description").value = saved.description;
       durations = Array.isArray(saved.sceneDurations) ? saved.sceneDurations : [];
+      transitions = Array.isArray(saved.sceneTransitions) ? saved.sceneTransitions : [];
       $("projectStatus").textContent = "Saved project restored from this device.";
     } catch (_) {
       $("projectStatus").textContent = "Saved project could not be restored.";
@@ -47,6 +51,8 @@
     $("timelineCount").textContent = scenes.length + " scenes";
     if (!durations.length) durations = scenes.map(() => Number($("duration").value) || 5);
     durations = scenes.map((_, i) => Number(durations[i]) || Number($("duration").value) || 5);
+    transitions = scenes.map((_, i) => transitions[i] === "fade" ? "fade" : "cut");
+    visualReady = scenes.map((_, i) => Boolean(visualReady[i]));
 
     scenes.forEach((scene, index) => {
       const card = document.createElement("article");
@@ -57,7 +63,7 @@
       number.textContent = "SCENE " + String(index + 1).padStart(2, "0");
       const status = document.createElement("span");
       status.className = "scene-state";
-      status.textContent = "Visual needed";
+      status.textContent = visualReady[index] ? "AI visual ready" : "Visual needed";
       top.append(number, status);
 
       const copy = document.createElement("p");
@@ -82,6 +88,23 @@
       });
       time.append(select);
 
+      const transitionLabel = document.createElement("label");
+      transitionLabel.className = "scene-time";
+      transitionLabel.textContent = "Transition";
+      const transitionSelect = document.createElement("select");
+      [["cut", "Cut"], ["fade", "Fade through black"]].forEach(([value, label]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        option.selected = transitions[index] === value;
+        transitionSelect.append(option);
+      });
+      transitionSelect.addEventListener("change", () => {
+        transitions[index] = transitionSelect.value;
+        save();
+      });
+      transitionLabel.append(transitionSelect);
+
       const up = document.createElement("button");
       up.type = "button"; up.className = "scene-move"; up.textContent = "↑";
       up.disabled = index === 0;
@@ -92,7 +115,7 @@
       down.disabled = index === scenes.length - 1;
       down.setAttribute("aria-label", "Move scene down");
       down.addEventListener("click", () => move(index, 1));
-      controls.append(time, up, down);
+      controls.append(time, transitionLabel, up, down);
       card.append(top, copy, controls);
       host.append(card);
     });
@@ -110,6 +133,8 @@
     if (target < 0 || target >= scenes.length) return;
     [scenes[index], scenes[target]] = [scenes[target], scenes[index]];
     [durations[index], durations[target]] = [durations[target], durations[index]];
+    [transitions[index], transitions[target]] = [transitions[target], transitions[index]];
+    [visualReady[index], visualReady[target]] = [visualReady[target], visualReady[index]];
     script.value = scenes.join("\n");
     script.dispatchEvent(new Event("input", { bubbles: true }));
     render();
@@ -127,6 +152,8 @@
   $("previewBtn").addEventListener("click", render);
   window.InfinityProject = {
     getSceneDurations: () => durations.slice(),
+    getSceneTransitions: () => transitions.slice(),
+    setVisualReady: index => { visualReady[index] = true; render(); },
     getTotalDuration: () => durations.reduce((sum, value) => sum + (Number(value) || 0), 0),
     render
   };
