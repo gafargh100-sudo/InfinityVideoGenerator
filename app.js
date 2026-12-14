@@ -643,6 +643,23 @@ async function findCommonsVisual(scene) {
   }
   return null;
 }
+async function findOfficialToyotaVisual(index) {
+  const officialImage = "https://toyotagazooracing.com/-/media/TMC/tgr/jpn/contents/pressrelease/images/2025/1205-03/25120503ogp.jpg?rev=51f8e8530c154c95ad988aa180ffa3e0&sc_lang=ja-JP";
+  const response = await fetch(officialImage, { mode: "cors" });
+  if (!response.ok) throw new Error("Toyota's official prototype image could not be downloaded (" + response.status + ").");
+  const blob = await response.blob();
+  if (!blob.type.startsWith("image/") || !blob.size) throw new Error("Toyota's official source did not return a usable image.");
+  return {
+    blob,
+    model: "Toyota Gazoo Racing official press image",
+    attribution: {
+      title: "GR GT prototype — official Toyota Gazoo Racing press image",
+      artist: "Toyota Motor Corporation / TOYOTA GAZOO Racing",
+      license: "Official press image; check Toyota media-use terms before publication",
+      source: "https://toyotagazooracing.com/pressrelease/2025/1205-03/"
+    }
+  };
+}
 async function makeLocalSceneGraphic(scene,index) {
   const [w,h] = $("visualShape").value==="landscape" ? [960,640] : $("visualShape").value==="square" ? [800,800] : [640,960];
   const c=document.createElement("canvas"); c.width=w; c.height=h;
@@ -688,7 +705,11 @@ async function generateVisualFor(index, customPrompt, allowQueue=false) {
   try {
     const found=await findCommonsVisual(scene,index);
     if(found){await installVisualAsset(index,found.blob,found.model,prompt,found.attribution);$("visualStatus").textContent="Scene "+(index+1)+" sourced from Wikimedia Commons · "+found.attribution.license+". Attribution saved with the project.";return;}
-  } catch(error) { $("visualStatus").textContent="Licensed GR GT photo search unavailable: "+error.message; }
+    const official=await findOfficialToyotaVisual(index);
+    await installVisualAsset(index,official.blob,official.model,prompt,official.attribution);
+    $("visualStatus").textContent="Scene "+(index+1)+" uses Toyota's actual GR GT prototype press image. Camera movement and captions will be added in the render. Check Toyota's media-use terms before publishing.";
+    return;
+  } catch(error) { $("visualStatus").textContent="Authentic GR GT image source unavailable: "+error.message; }
   if(!allowQueue){
     throw new Error("No verified, openly licensed photo of the actual GR GT was found for scene "+(index+1)+". The studio will not substitute a fake car illustration. Add an authorized Toyota GR GT photo or retry the source search.");
   }
