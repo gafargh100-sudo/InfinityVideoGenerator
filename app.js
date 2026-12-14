@@ -1,4 +1,5 @@
 const $ = id => document.getElementById(id);
+function setRenderStatus(message) { $("renderStatus").textContent = message; const mirror = $("toyotaRenderStatus"); if (mirror) mirror.textContent = message; }
 const canvas = $("stage");
 const ctx = canvas.getContext("2d", { alpha: false });
 
@@ -242,19 +243,19 @@ $("images").addEventListener("change", async event => {
       image.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Could not read " + file.name)); };
       image.src = url;
     })));
-    $("renderStatus").textContent = images.length + " image(s) loaded in this browser.";
+    setRenderStatus(images.length + " image(s) loaded in this browser.");
     scenes = getScenes();
     drawScene(0);
   } catch (error) {
     images = [];
-    $("renderStatus").textContent = "Image error: " + error.message;
+    setRenderStatus("Image error: " + error.message);
   }
 });
 
 $("audio").addEventListener("change", event => {
   audioFile = event.target.files[0] || null;
   markProjectChanged();
-  $("renderStatus").textContent = audioFile ? "Background audio selected: " + audioFile.name : "Background audio removed.";
+  setRenderStatus(audioFile ? "Background audio selected: " + audioFile.name : "Background audio removed.");
 });
 
 $("narrationAudio").addEventListener("change", event => {
@@ -926,18 +927,18 @@ $("previewBtn").addEventListener("click", () => {
   scenes = getScenes();
   updateCount();
   drawScene(0);
-  $("renderStatus").textContent = "Preview ready. " + scenes.length + " scene(s) detected.";
+  setRenderStatus("Preview ready. " + scenes.length + " scene(s) detected.");
 });
 
 async function renderVideo() {
   if (rendering) return;
   scenes = getScenes();
   if (!scenes.length) {
-    $("renderStatus").textContent = "Add script text first.";
+    setRenderStatus("Add script text first.");
     return;
   }
   if (!window.MediaRecorder || !canvas.captureStream) {
-    $("renderStatus").textContent = "This browser cannot record canvas video. Try the latest Chrome browser.";
+    setRenderStatus("This browser cannot record canvas video. Try the latest Chrome browser.");
     return;
   }
 
@@ -945,7 +946,7 @@ async function renderVideo() {
   clearExport();
   $("renderBtn").disabled = true;
   $("previewBtn").disabled = true;
-  $("renderStatus").textContent = "Preparing video. Keep this page open…";
+  setRenderStatus("Preparing video. Keep this page open…");
   setCanvas();
 
   const stream = canvas.captureStream(30);
@@ -1077,7 +1078,7 @@ async function renderVideo() {
       while (performance.now() - sceneStart < secondsPerScene * 1000) {
         const progress = Math.min(1, (performance.now() - sceneStart) / (secondsPerScene * 1000));
         drawScene(i, progress, sceneTransitions[i] || "cut");
-        $("renderStatus").textContent = "Rendering scene " + (i + 1) + " of " + scenes.length + "…";
+        setRenderStatus("Rendering scene " + (i + 1) + " of " + scenes.length + "…");
         await new Promise(resolve => setTimeout(resolve, frameDelay));
       }
       if (movingVideo) movingVideo.pause();
@@ -1098,13 +1099,13 @@ async function renderVideo() {
     $("reviewConfirmed").checked = false;
     $("approveVideoBtn").disabled = false;
     $("approvalStatus").textContent = "Render ready. Watch the complete video, check its facts and sources, then approve this exact version.";
-    $("renderStatus").textContent = "Render complete · " + (videoBlob.size / 1048576).toFixed(1) + " MB WebM. Review is required before upload.";
+    setRenderStatus("Render complete · " + (videoBlob.size / 1048576).toFixed(1) + " MB WebM. Review is required before upload.");
   } catch (error) {
     if (recorder && recorder.state !== "inactive") {
       try { recorder.stop(); } catch (_) {}
     }
     clearExport();
-    $("renderStatus").textContent = "Render error: " + error.message;
+    setRenderStatus("Render error: " + error.message);
   } finally {
     audioElements.forEach(element => { element.pause(); element.src = ""; });
     renderVideoElements.forEach(element => { element.pause(); element.src = ""; });
@@ -1261,12 +1262,12 @@ if (buildToyotaVideoBtn) {
       if (missing.length) {
         throw new Error("The instant visual pipeline could not prepare every scene. Missing scene(s): " + missing.map(i => i + 1).join(", ") + ". Your completed visuals remain saved on this device.");
       }
-      $("renderStatus").textContent = "All " + expectedScenes.length + " scene visuals are ready. Rendering the finished video locally with camera motion, captions and the available audio tracks…";
+      setRenderStatus("All " + expectedScenes.length + " scene visuals are ready. Rendering the finished video locally with camera motion, captions and the available audio tracks…");
       await renderVideo();
       if (!videoBlob || !videoBlob.size) {
         throw new Error($("renderStatus").textContent || "The local video render did not finish.");
       }
-      $("renderStatus").textContent = "Toyota video built successfully · " + (videoBlob.size / 1048576).toFixed(1) + " MB WebM. Watch it, then download. YouTube remains locked until your approval.";
+      setRenderStatus("Toyota video built successfully · " + (videoBlob.size / 1048576).toFixed(1) + " MB WebM. Watch it, then download. YouTube remains locked until your approval.");
       $("visualStatus").textContent = "Instant visual workflow complete · " + expectedScenes.length + "/" + expectedScenes.length + " scenes. No AI image queue was used.";
     } catch (error) {
       $("visualStatus").textContent = "Toyota build stopped: " + error.message;
