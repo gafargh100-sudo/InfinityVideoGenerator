@@ -56,15 +56,20 @@ async function readCachedVisual(key) {
     request.onerror = () => resolve(null);
   });
 }
-async function saveCachedVisual(key, blob, model) {
+async function saveCachedVisual(key, blob, model, attribution) {
   const db = await openVisualCache();
   if (!db || !blob) return false;
   return new Promise(resolve => {
     const tx = db.transaction(VISUAL_CACHE_STORE, "readwrite");
-    tx.objectStore(VISUAL_CACHE_STORE).put({ key, blob, model: model || "AI Horde", savedAt: Date.now() });
+    tx.objectStore(VISUAL_CACHE_STORE).put({ key, blob, model: model || "AI Horde", attribution: attribution || null, savedAt: Date.now() });
     tx.oncomplete = () => resolve(true);
     tx.onerror = () => resolve(false);
   });
+}
+function isAuthenticToyotaAsset(model) {
+  const isToyota = /toyota|gr gt/i.test($("title").value + " " + $("script").value);
+  if (!isToyota) return true;
+  return model === "Wikimedia Commons" || model === "Toyota Gazoo Racing official press image";
 }
 async function restoreCachedVisuals() {
   const current = getScenes();
@@ -73,7 +78,7 @@ async function restoreCachedVisuals() {
     const prompt = makeVisualPrompt(current[i], i);
     const shape = $("visualShape").value;
     const cached = await readCachedVisual(visualCacheKey(prompt, shape));
-    if (!cached || !cached.blob) continue;
+    if (!cached || !cached.blob || !isAuthenticToyotaAsset(cached.model)) continue;
     const url = URL.createObjectURL(cached.blob);
     const image = new Image();
     await new Promise(resolve => {
@@ -699,7 +704,7 @@ async function generateVisualFor(index, customPrompt, allowQueue=false) {
   const shape=$("visualShape").value, key=visualCacheKey(prompt,shape);
   if(generatedImages.has(index)){ $("visualStatus").textContent="Scene "+(index+1)+" already has an image. Reusing it instantly."; return; }
   const cached=await readCachedVisual(key);
-  if(cached && cached.blob){await installVisualAsset(index,cached.blob,cached.model||"Saved library",prompt,cached.attribution);$("visualStatus").textContent="Scene "+(index+1)+" restored from the on-device library. No queue.";return;}
+  if(cached && cached.blob && isAuthenticToyotaAsset(cached.model)){await installVisualAsset(index,cached.blob,cached.model||"Saved library",prompt,cached.attribution);$("visualStatus").textContent="Scene "+(index+1)+" restored from the on-device library. No queue.";return;}
   if(!prompt) throw new Error("Write a visual prompt first.");
   $("visualStatus").textContent="Searching reusable, openly licensed images for scene "+(index+1)+"…";
   try {
