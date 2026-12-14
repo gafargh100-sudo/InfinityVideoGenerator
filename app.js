@@ -541,6 +541,8 @@ $("agnesReferenceImages").addEventListener("change", async event => {
     $("agnesReferenceStatus").textContent = agnesReferenceImages.length
       ? agnesReferenceImages.length + " GR GT reference photo(s) loaded in this tab only. They are not saved in the project."
       : "No GR GT reference photos selected.";
+    invalidateGeneratedSceneMedia();
+    markProjectChanged();
   } catch (error) {
     agnesReferenceImages = [];
     $("agnesReferenceStatus").textContent = "Reference-photo error: " + error.message;
