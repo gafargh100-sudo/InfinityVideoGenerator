@@ -51,3 +51,11 @@ for control in ["visualScene", "visualShape", "visualPrompt", "generateVisualBtn
 assert "aihorde.net/api/v2/generate/async" in js, "AI Horde image generation adapter missing."
 assert "aihorde.net/api/v2/generate/check/" in js and "aihorde.net/api/v2/generate/status/" in js, "AI image queue polling missing."
 assert "generatedImages.set(index, image)" in js, "Generated visuals are not connected to scene rendering."
+
+# Integrated scene editing and audio mix controls.
+for control in ["musicVolume", "narrationVolume"]:
+    assert f'id="{control}"' in html, f"Missing audio mix control: {control}"
+assert 'getSceneTransitions' in project_js and 'sceneTransitions' in project_js, "Scene transition persistence missing."
+assert 'setVisualReady' in project_js and 'AI visual ready' in project_js, "Visual readiness state missing."
+assert 'sceneTransitions[i] || "cut"' in js and 'transition === "fade"' in js, "Scene transition renderer wiring missing."
+assert 'musicVolume' in js and 'narrationVolume' in js, "Audio mix levels not wired into render."
