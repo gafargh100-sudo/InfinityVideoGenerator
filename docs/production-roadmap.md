@@ -80,3 +80,11 @@ This document is a target plan, not a claim that the listed future features have
 - Upload requires a second browser confirmation showing the selected visibility.
 - The default YouTube visibility remains Private. The creator may change it deliberately after review.
 - The application never publishes automatically or treats an assistant-generated draft as user approval.
+
+## AI moving-footage integration — 2026-12-14
+
+- Added a direct Agnes Video 2.5 Flash adapter for 720P 16:9 text-to-video clips, with asynchronous polling, MP4 retrieval, per-scene prompts, and browser-session clip storage.
+- The adapter is Flash-only and contains no paid-model fallback. The official docs currently list a temporary $0/second trial price against a $0.025/second list price; the user must confirm their account still shows $0/second before generation. A free Agnes account/API key is required.
+- Generated MP4s are wired as moving canvas scene sources and their audio tracks are routed into the export mix where present.
+- This is code-integrated but not yet verified end-to-end against a real Agnes key and Android Chrome. The first live generation test is still required.
+- AI scenes are illustrative GR GT-inspired visuals, not genuine Toyota prototype footage. Rights-cleared sourced media must be tracked separately.
