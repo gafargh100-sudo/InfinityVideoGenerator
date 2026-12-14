@@ -5,3 +5,4 @@
 .audio-studio{margin-top:18px}.music-toggle{display:flex;align-items:center;gap:10px;font-size:12px}.music-toggle input{width:auto;margin:0;accent-color:#f1c76b}
 
 .visual-studio{margin-top:18px}.visual-preview{margin-top:16px;border:1px solid var(--line);border-radius:12px;background:#050d1b;padding:10px;text-align:center}.visual-preview img{display:block;max-width:100%;max-height:480px;margin:auto;border-radius:8px;object-fit:contain}.visual-studio .actions button{flex:1}
+.scene-time{flex-wrap:wrap}.scene-time select{max-width:145px}.audio-studio input[type=range]{accent-color:#f1c76b;padding:0;min-width:90px}
