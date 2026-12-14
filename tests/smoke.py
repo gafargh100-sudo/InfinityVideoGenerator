@@ -91,6 +91,9 @@ assert 'infinity-video-project-v2' in project_js, "Project storage migration mis
 for control in ["agnesApiKey", "clearAgnesKeyBtn", "agnesFreePriceConfirmed", "videoScene", "videoDuration", "videoPrompt", "generateMovingSceneBtn", "generateAllMovingScenesBtn", "movingVideoPreview", "movingVideoStatus"]:
     assert f'id="{control}"' in html, f"Missing moving-footage control: {control}"
 assert 'model: "agnes-video-2.5-flash"' in js, "Free-only Agnes video model missing."
+assert 'id="agnesReferenceImages"' in html and 'id="agnesReferenceStatus"' in html, "Authentic GR GT reference-photo controls missing."
+assert 'mode: useCarReference ? "reference" : "text"' in js and 'images: agnesReferenceImages' in js, "Agnes reference-image mode is not wired into video generation."
+assert 'agnesReferenceImages' in js and 'localStorage.setItem("agnesReferenceImages"' not in js, "GR GT reference photos must remain session-only."
 assert 'https://apihub.agnes-ai.com/v1/videos' in js, "Agnes video create endpoint missing."
 assert 'model_name=agnes-video-2.5-flash' in js, "Agnes video polling must include model_name."
 assert 'generatedVideos.set(index' in js and 'activeVideoElements.get(index)' in js, "Generated moving clips are not wired into scene rendering."
