@@ -79,3 +79,10 @@ toyota_brief = (ROOT / "docs/projects/toyota-gr-gt-production.md").read_text(enc
 assert "development targets" in toyota_brief.lower(), "Toyota prototype targets must be qualified."
 assert "non-commercial" in toyota_brief.lower(), "Toyota asset usage restrictions must be documented."
 assert "AI-generated moving footage" in toyota_brief, "Moving-footage acceptance requirement missing."
+
+# Toyota project starter separates spoken narration from on-screen captions.
+assert 'value="16:9" selected' in html, "Toyota YouTube project should default to landscape."
+assert 'id="narrationText" rows="7">Toyota just built a monster.' in html, "Fact-checked Toyota voiceover starter missing."
+assert 'id="script" rows="7">TOYOTA JUST BUILT A MONSTER!' in html, "Toyota scene caption starter missing."
+assert 'Toyota Global Newsroom:' in html and 'development targets' in html.lower(), "Toyota source links and development-target disclaimer missing."
+assert 'infinity-video-project-v2' in project_js, "Project storage migration missing."
