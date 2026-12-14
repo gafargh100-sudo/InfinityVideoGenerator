@@ -328,11 +328,8 @@ $("visualScene").addEventListener("change", () => {
     $("visualPreviewWrap").classList.add("hidden");
   }
 });
-$("script").addEventListener("input", () => {
-  $("narrationText").value = getScenes().join(" ");
-  populateVisualScenes();
-});
-$("narrationText").value = getScenes().join(" ");
+$("script").addEventListener("input", populateVisualScenes);
+if (!$("narrationText").value.trim()) $("narrationText").value = getScenes().join(" ");
 
 async function generateVisualFor(index, customPrompt) {
   const prompt = (customPrompt || makeVisualPrompt(getScenes()[index] || "")).trim();
