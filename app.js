@@ -1279,6 +1279,6 @@ if (buildToyotaVideoBtn) {
     } finally {
       buildToyotaVideoBtn.disabled = false;
     }
-  });
+  }, true);
 }
 
