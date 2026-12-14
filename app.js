@@ -6,6 +6,9 @@ let images = [];
 let audioFile = null;
 let narrationAudioFile = null;
 let speechVoices = [];
+const generatedImages = new Map();
+const generatedVisualUrls = [];
+let visualBusy = false;
 let videoBlob = null;
 let videoUrl = null;
 let accessToken = null;
@@ -74,7 +77,7 @@ function drawScene(index, progress = 0) {
     ctx.stroke();
   }
 
-  const image = images.length ? images[index % images.length] : null;
+  const image = generatedImages.get(index) || (images.length ? images[index % images.length] : null);
   if (image) {
     const boxY = h * .10, boxH = h * .56;
     const scale = Math.max(w / image.width, boxH / image.height) * (1 + progress * .08);
@@ -202,10 +205,141 @@ $("stopSpeakBtn").addEventListener("click", () => {
   $("audioStatus").textContent = "Voice preview stopped.";
 });
 
+function makeVisualPrompt(scene) {
+  const title = $("title").value.toLowerCase();
+  const subject = title.includes("toyota") ? "A realistic Toyota GR GT-inspired high-performance sports car concept, " : "A realistic automotive editorial scene, ";
+  return subject + "cinematic photorealistic image illustrating: " + scene + ". Premium automotive campaign photography, believable engineering details, dramatic but natural lighting, carefully composed camera angle, realistic materials, crisp subject, no text, no watermark, no logos.";
+}
+
+function populateVisualScenes() {
+  const scenesNow = getScenes();
+  const select = $("visualScene");
+  const previous = Number(select.value);
+  select.replaceChildren();
+  scenesNow.forEach((scene, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = "Scene " + (index + 1) + " — " + scene.slice(0, 48);
+    select.append(option);
+  });
+  const chosen = Math.min(Number.isFinite(previous) ? previous : 0, Math.max(0, scenesNow.length - 1));
+  select.value = String(chosen);
+  $("visualPrompt").value = scenesNow.length ? makeVisualPrompt(scenesNow[chosen]) : "";
+}
+$("visualScene").addEventListener("change", () => {
+  const sceneIndex = Number($("visualScene").value);
+  const scene = getScenes()[sceneIndex];
+  $("visualPrompt").value = scene ? makeVisualPrompt(scene) : "";
+  const existing = generatedImages.get(sceneIndex);
+  if (existing) {
+    $("visualPreview").src = existing.src;
+    $("visualPreviewWrap").classList.remove("hidden");
+  } else {
+    $("visualPreviewWrap").classList.add("hidden");
+  }
+});
 $("script").addEventListener("input", () => {
   $("narrationText").value = getScenes().join(" ");
+  populateVisualScenes();
 });
 $("narrationText").value = getScenes().join(" ");
+
+async function generateVisualFor(index, customPrompt) {
+  const prompt = (customPrompt || makeVisualPrompt(getScenes()[index] || "")).trim();
+  if (!prompt) throw new Error("Write a visual prompt first.");
+  const shape = $("visualShape").value;
+  const dimensions = shape === "landscape" ? { width: 768, height: 512 } :
+    shape === "square" ? { width: 512, height: 512 } : { width: 512, height: 768 };
+  $("visualStatus").textContent = "Submitting scene " + (index + 1) + " to the free community image queue…";
+  const response = await fetch("https://aihorde.net/api/v2/generate/async", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": "0000000000",
+      "Client-Agent": "InfinityVideoGenerator:0.2.0:community"
+    },
+    body: JSON.stringify({
+      prompt,
+      params: { ...dimensions, steps: 20, n: 1, cfg_scale: 7, sampler_name: "k_euler_a" },
+      nsfw: false,
+      censor_nsfw: true,
+      models: ["Realistic Vision", "Juggernaut XL", "Flux.1-Schnell fp8 (Compact)"],
+      r2: true
+    })
+  });
+  const submitted = await response.json().catch(() => ({}));
+  if (!response.ok || !submitted.id) {
+    throw new Error(submitted.message || submitted.error || "AI Horde rejected the request (" + response.status + ").");
+  }
+
+  const requestId = submitted.id;
+  const started = Date.now();
+  let check = null;
+  while (Date.now() - started < 20 * 60 * 1000) {
+    await new Promise(resolve => setTimeout(resolve, 4000));
+    const statusResponse = await fetch("https://aihorde.net/api/v2/generate/check/" + encodeURIComponent(requestId));
+    check = await statusResponse.json().catch(() => ({}));
+    if (!statusResponse.ok) throw new Error(check.message || "Could not check image queue (" + statusResponse.status + ").");
+    if (check.faulted) throw new Error(check.message || "The community worker could not complete this image.");
+    if (check.done) break;
+    const queue = Number(check.queue_position);
+    const wait = Number(check.wait_time);
+    $("visualStatus").textContent = "Scene " + (index + 1) + " is waiting for a volunteer GPU · queue position " + (Number.isFinite(queue) ? queue : "unknown") + " · estimated wait " + (Number.isFinite(wait) ? Math.ceil(wait / 60) + " min" : "unknown") + ".";
+  }
+  if (!check || !check.done) throw new Error("This image remained in the community queue for 20 minutes. Try again later.");
+
+  const resultResponse = await fetch("https://aihorde.net/api/v2/generate/status/" + encodeURIComponent(requestId));
+  const result = await resultResponse.json().catch(() => ({}));
+  if (!resultResponse.ok || !result.generations || !result.generations.length) {
+    throw new Error(result.message || "The image job finished without returning an image.");
+  }
+  const imageUrl = result.generations[0].img;
+  if (typeof imageUrl !== "string" || !imageUrl) throw new Error("The image service returned an invalid image.");
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = () => reject(new Error("The generated image could not be loaded into the editor."));
+    image.src = imageUrl.startsWith("data:") ? imageUrl : imageUrl.startsWith("http") ? imageUrl : "data:image/png;base64," + imageUrl;
+  });
+  generatedImages.set(index, image);
+  scenes = getScenes();
+  clearExport();
+  drawScene(index);
+  if (Number($("visualScene").value) === index) {
+    $("visualPreview").src = image.src;
+    $("visualPreviewWrap").classList.remove("hidden");
+  }
+  $("visualStatus").textContent = "AI visual generated for scene " + (index + 1) + " · " + (result.generations[0].model || "community model") + ". It is ready for the video renderer.";
+}
+
+async function generateSelectedVisuals(allScenes) {
+  if (visualBusy) return;
+  const scenesNow = getScenes();
+  if (!scenesNow.length) {
+    $("visualStatus").textContent = "Add scene text before generating visuals.";
+    return;
+  }
+  visualBusy = true;
+  $("generateVisualBtn").disabled = true;
+  $("generateAllVisualsBtn").disabled = true;
+  try {
+    const indexes = allScenes ? scenesNow.map((_, index) => index) : [Number($("visualScene").value) || 0];
+    for (const index of indexes) {
+      const prompt = !allScenes && index === Number($("visualScene").value) ? $("visualPrompt").value : makeVisualPrompt(scenesNow[index]);
+      await generateVisualFor(index, prompt);
+    }
+    $("visualStatus").textContent = "Visual generation complete. " + generatedImages.size + " scene visual(s) are ready.";
+  } catch (error) {
+    $("visualStatus").textContent = "Visual generation stopped: " + error.message;
+  } finally {
+    visualBusy = false;
+    $("generateVisualBtn").disabled = false;
+    $("generateAllVisualsBtn").disabled = false;
+  }
+}
+$("generateVisualBtn").addEventListener("click", () => generateSelectedVisuals(false));
+$("generateAllVisualsBtn").addEventListener("click", () => generateSelectedVisuals(true));
 
 
 
@@ -471,5 +605,6 @@ async function uploadYouTube() {
 $("uploadBtn").addEventListener("click", uploadYouTube);
 
 scenes = getScenes();
+populateVisualScenes();
 setCanvas();
 updateCount();
