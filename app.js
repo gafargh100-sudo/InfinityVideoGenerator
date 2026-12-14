@@ -503,6 +503,16 @@ function handleSceneScriptChange() {
   populateMovingScenes();
 }
 $("script").addEventListener("input", handleSceneScriptChange);
+$("videoPrompt").addEventListener("input", () => {
+  const index = Number($("videoScene").value) || 0;
+  const clip = generatedVideos.get(index);
+  if (clip) {
+    URL.revokeObjectURL(clip.url);
+    generatedVideos.delete(index);
+    if (window.InfinityProject) window.InfinityProject.setVideoReady(index, false);
+  }
+  markProjectChanged();
+});
 $("agnesApiKey").addEventListener("input", event => { agnesApiKey = event.target.value.trim(); });
 $("agnesApiKey").addEventListener("change", event => { agnesApiKey = event.target.value.trim(); });
 $("clearAgnesKeyBtn").addEventListener("click", () => {
@@ -642,7 +652,7 @@ $("generateAllMovingScenesBtn").addEventListener("click", () => generateMovingSc
 
 
 $("format").addEventListener("change", () => { markProjectChanged(); setCanvas(); });
-["title", "script", "duration", "description", "privacy", "kids", "musicVolume", "narrationVolume", "generatedMusic"].forEach(id => {
+["title", "script", "duration", "description", "privacy", "kids", "musicVolume", "narrationVolume", "generatedMusic", "narrationText"].forEach(id => {
   $(id).addEventListener("input", markProjectChanged);
   $(id).addEventListener("change", markProjectChanged);
 });
