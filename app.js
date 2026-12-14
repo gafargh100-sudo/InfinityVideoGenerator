@@ -4,6 +4,8 @@ const ctx = canvas.getContext("2d", { alpha: false });
 
 let images = [];
 let audioFile = null;
+let narrationAudioFile = null;
+let speechVoices = [];
 let videoBlob = null;
 let videoUrl = null;
 let accessToken = null;
@@ -137,8 +139,75 @@ $("images").addEventListener("change", async event => {
 $("audio").addEventListener("change", event => {
   audioFile = event.target.files[0] || null;
   markProjectChanged();
-  $("renderStatus").textContent = audioFile ? "Audio selected: " + audioFile.name : "Audio removed.";
+  $("renderStatus").textContent = audioFile ? "Background audio selected: " + audioFile.name : "Background audio removed.";
 });
+
+$("narrationAudio").addEventListener("change", event => {
+  narrationAudioFile = event.target.files[0] || null;
+  markProjectChanged();
+  $("audioStatus").textContent = narrationAudioFile ? "Narration track selected: " + narrationAudioFile.name : "Narration track removed.";
+});
+
+function loadSpeechVoices() {
+  if (!("speechSynthesis" in window)) {
+    $("voiceSelect").innerHTML = '<option value="">Speech preview unavailable in this browser</option>';
+    $("speakBtn").disabled = true;
+    $("audioStatus").textContent = "This browser does not provide speech synthesis. You can still add a recorded narration track.";
+    return;
+  }
+  speechVoices = speechSynthesis.getVoices().filter(voice => /^en(-|$)/i.test(voice.lang));
+  const select = $("voiceSelect");
+  select.replaceChildren();
+  if (!speechVoices.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No English device voices found";
+    select.append(option);
+    return;
+  }
+  speechVoices.forEach((voice, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = voice.name + " · " + voice.lang;
+    select.append(option);
+  });
+  const maleLike = /male|daniel|david|mark|alex|guy|fred|james|tom|aaron|george/i;
+  const preferred = speechVoices.findIndex(voice => maleLike.test(voice.name));
+  if (preferred >= 0) select.value = String(preferred);
+  $("audioStatus").textContent = speechVoices.length + " English device voice(s) available for narration preview.";
+}
+if ("speechSynthesis" in window) {
+  loadSpeechVoices();
+  speechSynthesis.onvoiceschanged = loadSpeechVoices;
+}
+
+$("speakBtn").addEventListener("click", () => {
+  const text = $("narrationText").value.trim();
+  if (!text || !("speechSynthesis" in window)) {
+    $("audioStatus").textContent = "Add narration text and use a browser with speech synthesis.";
+    return;
+  }
+  speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  const selected = speechVoices[Number($("voiceSelect").value)];
+  if (selected) utterance.voice = selected;
+  utterance.rate = Number($("voiceRate").value) || 0.95;
+  utterance.onstart = () => { $("audioStatus").textContent = "Playing device voice preview. This preview is not part of the exported video."; };
+  utterance.onend = () => { $("audioStatus").textContent = "Narration preview finished."; };
+  utterance.onerror = event => { $("audioStatus").textContent = "Voice preview error: " + event.error; };
+  speechSynthesis.speak(utterance);
+});
+$("stopSpeakBtn").addEventListener("click", () => {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  $("audioStatus").textContent = "Voice preview stopped.";
+});
+
+$("script").addEventListener("input", () => {
+  $("narrationText").value = getScenes().join(" ");
+});
+$("narrationText").value = getScenes().join(" ");
+
+
 
 $("format").addEventListener("change", () => { markProjectChanged(); setCanvas(); });
 ["title", "script", "duration", "description", "privacy", "kids"].forEach(id => {
@@ -174,25 +243,69 @@ async function renderVideo() {
 
   const stream = canvas.captureStream(30);
   let audioContext = null;
-  let audioElement = null;
-  let audioObjectUrl = null;
+  const audioElements = [];
+  const audioObjectUrls = [];
+  let musicNodes = [];
   let recorder = null;
 
   try {
-    if (audioFile) {
+    if (audioFile || narrationAudioFile || $("generatedMusic").checked) {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) throw new Error("Audio playback is not supported by this browser.");
+      if (!AudioContextClass) throw new Error("Audio production is not supported by this browser.");
       audioContext = new AudioContextClass();
       await audioContext.resume();
-      audioElement = new Audio();
-      audioObjectUrl = URL.createObjectURL(audioFile);
-      audioElement.src = audioObjectUrl;
-      audioElement.loop = true;
-      await audioElement.play();
-      const source = audioContext.createMediaElementSource(audioElement);
       const destination = audioContext.createMediaStreamDestination();
-      source.connect(destination);
+
+      const addFileTrack = async (file, loop, volume) => {
+        const element = new Audio();
+        const objectUrl = URL.createObjectURL(file);
+        audioObjectUrls.push(objectUrl);
+        audioElements.push(element);
+        element.src = objectUrl;
+        element.loop = loop;
+        const source = audioContext.createMediaElementSource(element);
+        const gain = audioContext.createGain();
+        gain.gain.value = volume;
+        source.connect(gain).connect(destination);
+        await element.play();
+      };
+      if (audioFile) await addFileTrack(audioFile, true, 0.28);
+      if (narrationAudioFile) await addFileTrack(narrationAudioFile, false, 1);
+
+      if ($("generatedMusic").checked) {
+        const master = audioContext.createGain();
+        master.gain.value = 0.16;
+        master.connect(destination);
+        const filter = audioContext.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 850;
+        filter.connect(master);
+        const chords = [
+          [130.81, 196.00, 261.63],
+          [110.00, 164.81, 220.00],
+          [87.31, 130.81, 174.61],
+          [98.00, 146.83, 196.00]
+        ];
+        const oscillators = chords[0].map((frequency, index) => {
+          const oscillator = audioContext.createOscillator();
+          const voiceGain = audioContext.createGain();
+          oscillator.type = index === 0 ? "triangle" : "sine";
+          oscillator.frequency.value = frequency;
+          voiceGain.gain.value = index === 0 ? 0.28 : 0.12;
+          oscillator.connect(voiceGain).connect(filter);
+          oscillator.start();
+          musicNodes.push(oscillator, voiceGain);
+          return oscillator;
+        });
+        let chordIndex = 0;
+        const chordTimer = setInterval(() => {
+          chordIndex = (chordIndex + 1) % chords.length;
+          oscillators.forEach((oscillator, index) => oscillator.frequency.setTargetAtTime(chords[chordIndex][index], audioContext.currentTime, 0.8));
+        }, 6000);
+        musicNodes.push({ stop: () => clearInterval(chordTimer) });
+      }
       destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+      $("audioStatus").textContent = "Audio mix active: " + (narrationAudioFile ? "narration track, " : "") + (audioFile ? "your background audio, " : "") + ($("generatedMusic").checked ? "original ambient score." : "no generated score.");
     }
 
     const mimeType = [
@@ -244,11 +357,9 @@ async function renderVideo() {
     clearExport();
     $("renderStatus").textContent = "Render error: " + error.message;
   } finally {
-    if (audioElement) {
-      audioElement.pause();
-      audioElement.src = "";
-    }
-    if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
+    audioElements.forEach(element => { element.pause(); element.src = ""; });
+    audioObjectUrls.forEach(url => URL.revokeObjectURL(url));
+    musicNodes.forEach(node => { if (typeof node.stop === "function") node.stop(); else { try { node.stop(); } catch (_) {} } });
     stream.getTracks().forEach(track => track.stop());
     if (audioContext) await audioContext.close();
     rendering = false;
