@@ -37,3 +37,10 @@ assert 'id="timeline"' in html and 'id="saveProjectBtn"' in html, "Production ti
 assert 'localStorage.setItem' in project_js and 'localStorage.getItem' in project_js, "Local project save/restore missing."
 assert 'getSceneDurations' in project_js and 'getSceneDurations()' in js, "Per-scene duration wiring missing."
 assert 'Move scene up' in project_js and 'Move scene down' in project_js, "Scene reorder controls missing."
+
+# Audio studio controls and export mixing.
+for control in ["narrationText", "voiceSelect", "speakBtn", "narrationAudio", "generatedMusic"]:
+    assert f'id="{control}"' in html, f"Missing audio studio control: {control}"
+assert "speechSynthesis" in js and "SpeechSynthesisUtterance" in js, "Device narration preview missing."
+assert "createMediaStreamDestination" in js and "narrationAudioFile" in js, "Audio track mixing missing."
+assert "Audio preview is not part" not in js, "Unexpected placeholder assertion."
