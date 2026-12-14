@@ -67,7 +67,7 @@ This document is a target plan, not a claim that the listed future features have
 ## Implementation status — 2026-12-14
 
 - Phase 1: project timeline, per-scene duration, reorder, local save/restore, and renderer timing are implemented and deployed.
-- Phase 2: device speech preview, recorded narration import, programmatic ambient score, audio mixing, and volume controls are implemented and deployed. Device speech preview is not captured in the final export; an imported narration audio track is.
+- Phase 2: device speech preview, on-device Kokoro neural narration generation, recorded narration import, programmatic ambient score, audio mixing, and volume controls are implemented. Neural narration is generated locally and attached to the final render; its model is downloaded on first use (~90 MB), only after the user presses Generate.
 - Phase 3: anonymous AI Horde still-image generation is integrated and deployed. It uses volunteer workers and may queue slowly; it does not generate moving video footage.
 - Phase 4: scene cut/fade controls, generated visual readiness, audio volume editing, and project persistence for these settings are implemented. Final integrated render/export testing remains in progress.
 - Phase 5: YouTube upload flow exists but still requires an end-to-end test. Automated daily publishing remains future work.
