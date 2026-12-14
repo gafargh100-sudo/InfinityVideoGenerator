@@ -29,14 +29,16 @@ let rendering = false;
 
 const VISUAL_CACHE_DB = "infinity-visual-library-v1";
 const VISUAL_CACHE_STORE = "scene-assets";
+const PROJECT_STATE_STORE = "project-state";
 let visualCacheDbPromise = null;
 function openVisualCache() {
   if (!("indexedDB" in window)) return Promise.resolve(null);
   if (!visualCacheDbPromise) visualCacheDbPromise = new Promise(resolve => {
-    const request = indexedDB.open(VISUAL_CACHE_DB, 1);
+    const request = indexedDB.open(VISUAL_CACHE_DB, 2);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(VISUAL_CACHE_STORE)) db.createObjectStore(VISUAL_CACHE_STORE, { keyPath: "key" });
+      if (!db.objectStoreNames.contains(PROJECT_STATE_STORE)) db.createObjectStore(PROJECT_STATE_STORE, { keyPath: "key" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => resolve(null);
@@ -44,7 +46,7 @@ function openVisualCache() {
   return visualCacheDbPromise;
 }
 function visualCacheKey(prompt, shape) {
-  return shape + "::" + prompt.trim().replace(/\\s+/g, " ");
+  return shape + "::" + prompt.trim().replace(/\s+/g, " ");
 }
 async function readCachedVisual(key) {
   const db = await openVisualCache();
@@ -65,6 +67,56 @@ async function saveCachedVisual(key, blob, model) {
     tx.onerror = () => resolve(false);
   });
 }
+
+async function saveProjectAsset(key, blob, metadata = {}) {
+  const db = await openVisualCache();
+  if (!db || !blob) return false;
+  return new Promise(resolve => {
+    const tx = db.transaction(PROJECT_STATE_STORE, "readwrite");
+    tx.objectStore(PROJECT_STATE_STORE).put({ key, blob, metadata, savedAt: Date.now() });
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => resolve(false);
+  });
+}
+async function readProjectAsset(key) {
+  const db = await openVisualCache();
+  if (!db) return null;
+  return new Promise(resolve => {
+    const request = db.transaction(PROJECT_STATE_STORE, "readonly").objectStore(PROJECT_STATE_STORE).get(key);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => resolve(null);
+  });
+}
+async function restoreProjectAssets() {
+  const audio = await readProjectAsset("background-audio");
+  if (audio && audio.blob) audioFile = new File([audio.blob], audio.metadata.name || "saved-background-audio", { type: audio.blob.type });
+  const narration = await readProjectAsset("narration-audio");
+  if (narration && narration.blob) {
+    narrationAudioFile = new File([narration.blob], narration.metadata.name || "saved-narration.wav", { type: narration.blob.type });
+    narrationPreviewUrl = URL.createObjectURL(narrationAudioFile);
+    $("narrationPreview").src = narrationPreviewUrl;
+    $("narrationPreview").classList.remove("hidden");
+  }
+  const finished = await readProjectAsset("finished-export");
+  if (finished && finished.blob && finished.blob.size) {
+    videoBlob = finished.blob;
+    videoUrl = URL.createObjectURL(videoBlob);
+    const exportName = ($("title").value || "infinity-video").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".webm";
+    await saveProjectAsset("finished-export", videoBlob, { filename: exportName, title: $("title").value });
+    $("download").href = videoUrl;
+    $("download").download = finished.metadata.filename || "infinity-video.webm";
+    $("download").classList.remove("hidden");
+    $("finalVideoPreview").src = videoUrl;
+    $("finalVideoPreview").classList.remove("hidden");
+    approvedVideoBlob = null;
+    $("uploadBtn").disabled = true;
+    $("reviewConfirmed").checked = false;
+    $("approveVideoBtn").disabled = false;
+    $("approvalStatus").textContent = "Saved export restored. Watch it again and re-approve before publishing.";
+    $("renderStatus").textContent = "Saved finished export restored · " + (videoBlob.size / 1048576).toFixed(1) + " MB. Review is required again.";
+  }
+}
+
 async function restoreCachedVisuals() {
   const current = getScenes();
   let restored = 0;
@@ -238,12 +290,14 @@ $("images").addEventListener("change", async event => {
 
 $("audio").addEventListener("change", event => {
   audioFile = event.target.files[0] || null;
+  if (audioFile) saveProjectAsset("background-audio", audioFile, { name: audioFile.name }).catch(() => {});
   markProjectChanged();
   $("renderStatus").textContent = audioFile ? "Background audio selected: " + audioFile.name : "Background audio removed.";
 });
 
 $("narrationAudio").addEventListener("change", event => {
   narrationAudioFile = event.target.files[0] || null;
+  if (narrationAudioFile) saveProjectAsset("narration-audio", narrationAudioFile, { name: narrationAudioFile.name }).catch(() => {});
   markProjectChanged();
   if (narrationPreviewUrl) URL.revokeObjectURL(narrationPreviewUrl);
   narrationPreviewUrl = narrationAudioFile ? URL.createObjectURL(narrationAudioFile) : null;
@@ -360,6 +414,7 @@ $("generateNeuralNarrationBtn").addEventListener("click", async () => {
     });
     const blob = typeof generated.toBlob === "function" ? await generated.toBlob() : rawAudioToWavBlob(generated);
     narrationAudioFile = new File([blob], "infinity-narration.wav", { type: "audio/wav" });
+    await saveProjectAsset("narration-audio", narrationAudioFile, { name: narrationAudioFile.name });
     if (narrationPreviewUrl) URL.revokeObjectURL(narrationPreviewUrl);
     narrationPreviewUrl = URL.createObjectURL(narrationAudioFile);
     $("narrationPreview").src = narrationPreviewUrl;
@@ -1272,6 +1327,7 @@ async function generateMovingClip(index, prompt) {
   const previous = generatedVideos.get(index);
   if (previous?.url) URL.revokeObjectURL(previous.url);
   generatedVideos.set(index, { blob: videoBlob, url: objectUrl, duration: preview.duration });
+  await saveProjectAsset("moving-scene-" + index, videoBlob, { duration: preview.duration, scene: getScenes()[index] || "" });
   if (window.InfinityProject) {
     window.InfinityProject.setVideoReady(index);
     window.InfinityProject.setSceneDuration(index, Number(seconds));
@@ -1650,6 +1706,7 @@ populateVisualScenes();
 populateMovingScenes();
 setCanvas();
 updateCount();
+restoreProjectAssets().catch(() => { $("projectStatus").textContent = "Project draft restored; some saved media could not be reopened."; });
 
 /* Free end-to-end build: AI stills from the community queue, then local studio rendering. */
 const buildToyotaVideoBtn = $("buildToyotaVideoBtn");
