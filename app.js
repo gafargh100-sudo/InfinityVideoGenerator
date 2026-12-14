@@ -14,6 +14,7 @@ const generatedVisualUrls = [];
 const generatedVideos = new Map();
 let activeVideoElements = new Map();
 let agnesApiKey = "";
+let lastAgnesSubmissionAt = 0;
 let movingVideoBusy = false;
 let movingVideoPreviewUrl = null;
 let visualBusy = false;
@@ -515,7 +516,13 @@ async function generateMovingClip(index, prompt) {
   if (!$("agnesFreePriceConfirmed").checked) throw new Error("Confirm that your Agnes account currently shows $0 per second for Video 2.5 Flash.");
   const seconds = String($("videoDuration").value || "12");
   const status = $("movingVideoStatus");
+  const waitBeforeSubmit = Math.max(0, 60000 - (Date.now() - lastAgnesSubmissionAt));
+  if (waitBeforeSubmit > 0) {
+    status.textContent = "Respecting Agnes free-key limit · waiting " + Math.ceil(waitBeforeSubmit / 1000) + " seconds before the next scene…";
+    await new Promise(resolve => setTimeout(resolve, waitBeforeSubmit));
+  }
   status.textContent = "Submitting AI video scene " + (index + 1) + " of " + getScenes().length + " to Agnes Video 2.5 Flash…";
+  lastAgnesSubmissionAt = Date.now();
   const createResponse = await fetch("https://apihub.agnes-ai.com/v1/videos", {
     method: "POST",
     headers: {
@@ -577,7 +584,10 @@ async function generateMovingClip(index, prompt) {
   const previous = generatedVideos.get(index);
   if (previous?.url) URL.revokeObjectURL(previous.url);
   generatedVideos.set(index, { blob: videoBlob, url: objectUrl, duration: preview.duration });
-  if (window.InfinityProject) window.InfinityProject.setVideoReady(index);
+  if (window.InfinityProject) {
+    window.InfinityProject.setVideoReady(index);
+    window.InfinityProject.setSceneDuration(index, Number(seconds));
+  }
   clearExport();
   if (Number($("videoScene").value) === index) {
     $("movingVideoPreview").src = objectUrl;
