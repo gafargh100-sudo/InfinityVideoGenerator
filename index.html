@@ -3,28 +3,28 @@
 <body><header class="topbar"><a class="brand" href="#"><span class="mark">∞</span><span>INFINITY <small>VIDEO GENERATOR</small></span></a><span class="channel">AFRICA AUTO SENSE · STUDIO</span></header>
 <main><section class="hero"><div><p class="eyebrow">YOUR CONTENT. YOUR CHANNEL.</p><h1>Make videos.<br><em>Publish with purpose.</em></h1><p class="sub">A mobile-first production studio for Africa Auto Sense. Build researched automotive stories with authentic photography, cinematic camera movement, narration, soundtrack and captions. Review every export before YouTube publishing.</p></div><div class="hero-art"><div class="orbit"></div><div class="play">▶</div><span>INFINITY</span></div></section>
 <section class="workspace"><div class="panel"><div class="section-head"><div><p class="eyebrow">01 / BUILD</p><h2>Your video brief</h2></div><span class="tag">LOCAL WORKSPACE</span></div>
-<label>Video title<input id="title" maxlength="100" value="TOYOTA JUST BUILT A MONSTER!"></label><label>Script / scene text<textarea id="script" rows="7">TOYOTA JUST BUILT A MONSTER!
-Meet the GR GT: Toyota's road-legal race-car flagship.
-A 4.0L twin-turbo V8 with a rear-transaxle hybrid system.
-650+ PS and 850+ Nm — Toyota development targets.
-320+ km/h — a target top speed, not a final production claim.
-All-aluminium frame. Front engine. Rear-wheel drive.
-Prototype development continues, targeting around 2027.</textarea></label>
+<label>Video title<input id="title" maxlength="100" value="2027 TOYOTA GR GT: V8 HYBRID FLAGSHIP EXPLAINED"></label><label>Script / scene text<textarea id="script" rows="7">2027 TOYOTA GR GT: V8 HYBRID FLAGSHIP
+Toyota Gazoo Racing's new road-legal flagship, developed from motorsport.
+A 3,998cc twin-turbo V8 works with a single electric motor.
+The motor is integrated into a rear transaxle with a new 8-speed automatic.
+Toyota targets 650+ PS and 850+ Nm of torque.
+Front-engine, rear-wheel drive. All-aluminium frame. 320+ km/h target.
+Development continues, with launch targeted around 2027. These are prototype targets, not final production specifications.</textarea></label>
 <div class="two"><label>Format<select id="format"><option value="9:16" selected>Vertical · Shorts (9:16)</option><option value="16:9">Landscape (16:9)</option><option value="1:1">Square (1:1)</option></select></label><label>Seconds per scene<select id="duration"><option>4</option><option>5</option><option>6</option><option>7</option><option>10</option><option selected>12</option></select></label></div>
 <label>Images (optional)<input id="images" type="file" accept="image/*" multiple><small class="hint">Use images you have permission to publish. Files stay in this browser while you work.</small></label><label>Background audio (optional)<input id="audio" type="file" accept="audio/*"><small class="hint">Use music or narration you have rights to use.</small></label>
 <div class="actions"><button class="primary" id="previewBtn">Preview video</button><button class="secondary" id="renderBtn">Render & export</button></div><p id="renderStatus" class="status" aria-live="polite">Ready when you are.</p></div>
 <div class="panel preview-panel"><div class="section-head"><div><p class="eyebrow">02 / PREVIEW</p><h2>Your canvas</h2></div><span class="live-dot">● READY</span></div><div class="stage-wrap"><canvas id="stage" width="720" height="1280"></canvas></div><div class="preview-meta"><span id="sceneCount">0 scenes</span><span>INFINITY AUTOS ♾️</span></div><video id="finalVideoPreview" controls playsinline class="final-video-preview hidden"></video><a id="download" class="download hidden" download="infinity-video.webm">Download rendered video</a></div></section>
 <section class="panel timeline-panel"><div class="section-head"><div><p class="eyebrow">03 / EDIT</p><h2>Production timeline</h2></div><span id="timelineCount" class="tag">0 scenes</span></div><p class="muted">Arrange scenes, set individual durations, choose transitions, and track generated visuals. Narration and soundtrack are managed in the audio studio below.</p><div id="timeline" class="timeline-list"></div><div class="timeline-footer"><strong id="timelineTotal">0 seconds total</strong><div class="actions"><button class="secondary" id="saveProjectBtn" type="button">Save project</button><button class="secondary" id="restoreProjectBtn" type="button">Restore saved project</button></div></div><p id="projectStatus" class="status" aria-live="polite">Project stays in this browser unless exported later.</p></section><section class="panel audio-studio"><div class="section-head"><div><p class="eyebrow">04 / AUDIO PRODUCTION</p><h2>Narration & soundtrack</h2></div><span class="tag">BROWSER AUDIO TOOLS</span></div>
 <p class="muted">Narration is part of the production workflow: generate a local neural voice track or import your own recording. The final render starts narration and soundtrack with the video; device voice preview is only for listening.</p>
-<label>Narration script<textarea id="narrationText" rows="7">Toyota just built a monster. Meet the GR GT, Toyota Gazoo Racing's new flagship, developed as a road-legal race car. And remember, what you're seeing is still a prototype.
+<label>Narration script<textarea id="narrationText" rows="7">Meet the Toyota GR GT: TOYOTA GAZOO Racing's new flagship, developed as a road-legal race car. This is still a prototype, with development continuing toward a launch around 2027.
 
-Under the bonnet is a four-litre twin-turbo V8, paired with a single hybrid motor integrated into the rear transaxle. Toyota's development targets are serious: at least 650 PS, at least 850 newton-metres of torque, and a top speed of 320 kilometres per hour or more.
+Under the long bonnet is a newly developed 3,998cc, four-litre twin-turbo V8. It works with a single electric motor integrated into the rear transaxle, which also houses a newly developed eight-speed automatic transmission.
 
-The engineering is just as bold: an all-aluminium body frame, a front-engine layout, rear-wheel drive, and a newly developed eight-speed automatic transmission.
+Toyota's development targets are serious: at least 650 PS, at least 850 newton-metres of torque, and a top speed of 320 kilometres per hour or more.
 
-Toyota is continuing development, targeting a launch around 2027. These figures are development targets, not final production specifications. If the GR GT delivers, the sports-car world should pay attention.
+The layout is front-engine, rear-wheel drive, built around Toyota's first all-aluminium body frame, with carbon-fibre-reinforced components. The engineering priorities are a low centre of gravity, low weight with high rigidity, and aerodynamic performance.
 
-Follow Africa Auto Sense for more automotive stories.</textarea></label>
+These are prototype development targets, not final production specifications. Follow Africa Auto Sense for more automotive stories.</textarea></label>
 <div class="two"><label>Device voice preview<select id="voiceSelect"><option value="">Loading device voices…</option></select></label><label>Neural male voice<select id="neuralVoice"><option value="am_michael">American male · Michael</option><option value="am_fenrir">American male · Fenrir</option><option value="am_onyx">American male · Onyx</option><option value="bm_george">British male · George</option><option value="bm_daniel">British male · Daniel</option></select></label></div>
 <label>Speaking rate<select id="voiceRate"><option value="0.85">Slow · 0.85×</option><option value="0.95" selected>Natural · 0.95×</option><option value="1">Normal · 1×</option><option value="1.1">Fast · 1.1×</option></select></label>
 <div class="actions"><button class="secondary" id="speakBtn" type="button">Preview device voice</button><button class="secondary" id="stopSpeakBtn" type="button">Stop voice</button><button class="primary" id="generateNeuralNarrationBtn" type="button">Generate neural narration</button></div>
@@ -95,4 +95,4 @@ Africa Auto Sense — automotive stories, technology and reviews.</textarea></la
   },true);
   status("Diagnostics active. Loading Toyota video studio…");
 })();
-</script><script src="project.js"></script><script src="app.js?v=real-gr-gt-production-20261214-1"></script></body></html>
+</script><script src="project.js"></script><script src="app.js?v=real-gr-gt-production-20261214-2"></script></body></html>
