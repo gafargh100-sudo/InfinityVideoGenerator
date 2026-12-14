@@ -341,13 +341,13 @@ function populateVisualScenes() {
   });
   const chosen = Math.min(Number.isFinite(previous) ? previous : 0, Math.max(0, scenesNow.length - 1));
   select.value = String(chosen);
-  $("visualPrompt").value = scenesNow.length ? makeVisualPrompt(scenesNow[chosen]) : "";
+  $("visualPrompt").value = scenesNow.length ? makeVisualPrompt(scenesNow[chosen], chosen) : "";
   populateMovingScenes();
 }
 $("visualScene").addEventListener("change", () => {
   const sceneIndex = Number($("visualScene").value);
   const scene = getScenes()[sceneIndex];
-  $("visualPrompt").value = scene ? makeVisualPrompt(scene) : "";
+  $("visualPrompt").value = scene ? makeVisualPrompt(scene, sceneIndex) : "";
   const existing = generatedImages.get(sceneIndex);
   if (existing) {
     $("visualPreview").src = existing.src;
@@ -360,7 +360,7 @@ $("script").addEventListener("input", populateVisualScenes);
 if (!$("narrationText").value.trim()) $("narrationText").value = getScenes().join(" ");
 
 async function generateVisualFor(index, customPrompt) {
-  const prompt = (customPrompt || makeVisualPrompt(getScenes()[index] || "")).trim();
+  const prompt = (customPrompt || makeVisualPrompt(getScenes()[index] || "", index)).trim();
   if (!prompt) throw new Error("Write a visual prompt first.");
   const shape = $("visualShape").value;
   const dimensions = shape === "landscape" ? { width: 768, height: 512 } :
@@ -442,7 +442,7 @@ async function generateSelectedVisuals(allScenes) {
   try {
     const indexes = allScenes ? scenesNow.map((_, index) => index) : [Number($("visualScene").value) || 0];
     for (const index of indexes) {
-      const prompt = !allScenes && index === Number($("visualScene").value) ? $("visualPrompt").value : makeVisualPrompt(scenesNow[index]);
+      const prompt = !allScenes && index === Number($("visualScene").value) ? $("visualPrompt").value : makeVisualPrompt(scenesNow[index], index);
       await generateVisualFor(index, prompt);
     }
     $("visualStatus").textContent = "Visual generation complete. " + generatedImages.size + " scene visual(s) are ready.";
