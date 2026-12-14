@@ -82,8 +82,8 @@ assert "AI-generated moving footage" in toyota_brief, "Moving-footage acceptance
 
 # Toyota project starter separates spoken narration from on-screen captions.
 assert 'value="9:16" selected' in html, "Africa Auto Sense Shorts project should default to vertical."
-assert 'id="narrationText" rows="7">Toyota just built a monster.' in html, "Fact-checked Toyota voiceover starter missing."
-assert 'id="script" rows="7">TOYOTA JUST BUILT A MONSTER!' in html, "Toyota scene caption starter missing."
+assert 'id="narrationText" rows="7">Meet the Toyota GR GT:' in html, "Fact-checked Toyota voiceover starter missing."
+assert 'id="script" rows="7">2027 TOYOTA GR GT: V8 HYBRID FLAGSHIP' in html, "Toyota scene caption starter missing."
 assert 'Toyota Global Newsroom:' in html and 'development targets' in html.lower(), "Toyota source links and development-target disclaimer missing."
 assert 'infinity-video-project-v3' in project_js, "Project storage migration missing."
 
