@@ -45,6 +45,9 @@ function clearExport() {
   if ($("approveVideoBtn")) $("approveVideoBtn").disabled = true;
   if ($("approvalStatus")) $("approvalStatus").textContent = "Project changed or export cleared. Render again and review the new version.";
   $("download").classList.add("hidden");
+  $("finalVideoPreview").pause();
+  $("finalVideoPreview").removeAttribute("src");
+  $("finalVideoPreview").classList.add("hidden");
   if (videoUrl) URL.revokeObjectURL(videoUrl);
   videoUrl = null;
 }
@@ -823,6 +826,8 @@ async function renderVideo() {
     $("download").download = ($("title").value || "infinity-video")
       .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".webm";
     $("download").classList.remove("hidden");
+    $("finalVideoPreview").src = videoUrl;
+    $("finalVideoPreview").classList.remove("hidden");
     $("uploadBtn").disabled = true;
     $("reviewConfirmed").checked = false;
     $("approveVideoBtn").disabled = false;
@@ -945,7 +950,7 @@ async function uploadYouTube() {
   } catch (error) {
     $("uploadStatus").textContent = "Upload error: " + error.message;
   } finally {
-    $("uploadBtn").disabled = !accessToken || !videoBlob;
+    $("uploadBtn").disabled = !accessToken || !videoBlob || approvedVideoBlob !== videoBlob;
   }
 }
 
