@@ -1197,6 +1197,8 @@ async function installVisualAsset(index, blob, model, prompt, attribution) {
   if(window.InfinityProject) window.InfinityProject.setVisualReady(index);
   await saveCachedVisual(visualCacheKey(prompt,$("visualShape").value),blob,model);
   if(attribution) await saveProjectAsset("visual-credit-"+index,new Blob([JSON.stringify(attribution)],{type:"application/json"}),{...attribution,scene:index});
+  const credit=$("visualCredit");
+  if(credit) credit.textContent = attribution ? ("Scene "+(index+1)+" source: "+attribution.title+" · "+attribution.artist+" · "+attribution.license+". Source page: "+attribution.source) : (model==="Infinity Local Graphics" ? "Scene "+(index+1)+": original graphic created locally by Infinity Studio." : "Scene "+(index+1)+": "+model+".");
   clearExport(); drawScene(index);
   if(Number($("visualScene").value)===index){$("visualPreview").src=url;$("visualPreviewWrap").classList.remove("hidden");}
   return url;
