@@ -9,14 +9,17 @@ A free, mobile-first browser studio for Africa Auto Sense. It creates motion-gra
 - Turns each non-empty script line into a scene.
 - Supports vertical 9:16, landscape 16:9 and square 1:1 layouts.
 - Lets you add your own still images and an optional audio track.
-- Adds a slow zoom effect, scene text and Africa Auto Sense branding.
+- Adds cinematic zoom and pan motion, scene captions, transitions and Africa Auto Sense branding.
+- Uses an instant-first visual pipeline: saved assets → openly licensed Wikimedia Commons images with attribution → original local graphics.
+- Mixes generated or imported narration, optional background music and selected AI moving clips into the local render.
 - Records the canvas in the browser and exports a WebM video.
 - Can upload the latest rendered video to YouTube through the official YouTube Data API after Google OAuth setup.
 - Keeps the Google access token in page memory only; it is not written into this repository.
 
 ## Important limitations
 
-- This is a **still-image and motion-graphics editor**, not an AI text-to-video generator. It does not create realistic driving footage, 3D car shots or synthetic scenes.
+- The default production path is a **motion-graphics video editor**, not an AI text-to-video generator. It turns still visuals into moving scenes with pan, zoom, captions and transitions. Actual AI-generated footage is optional and only used when deliberately requested.
+- Local graphics are illustrative designs, not photorealistic AI images. Wikimedia Commons results must be checked for relevance and licence conditions before publishing.
 - You must supply images and audio that you have permission to publish. No Toyota images or music are bundled in the app.
 - Export is WebM. The app does not currently convert to MP4.
 - Rendering happens on your device. Keep the page open, avoid switching apps during a render, and use a short test first on phones with limited memory.
@@ -29,10 +32,13 @@ A free, mobile-first browser studio for Africa Auto Sense. It creates motion-gra
 1. Open the live studio in current Chrome.
 2. Enter the video title and place one scene or narration beat on each line.
 3. Choose the aspect ratio and seconds per scene.
-4. Add images in the order you want them used. Images repeat in order if there are fewer images than scenes.
-5. Optionally add a music or narration file you have rights to use.
-6. Select **Preview video**, then **Render & export**. Keep the tab open.
-7. Download the WebM and watch it from beginning to end before publishing.
+4. Use **Build complete video · instant workflow** to reuse saved images, source licensed images or create local graphics without entering the AI image queue.
+5. Generate local neural narration or import a voice recording, and optionally add music. The final render starts its audio tracks with the recording.
+6. Add actual AI moving clips only to selected scenes where they materially improve the story.
+7. Add your own images if you prefer them. Images repeat in order if there are fewer images than scenes.
+
+8. Select **Preview video**, then **Render & export**. Keep the tab open.
+9. Download the WebM and watch it from beginning to end before publishing.
 
 ## Connect YouTube
 
@@ -64,6 +70,6 @@ Never paste a Google client secret or access token into the app or GitHub. A bro
 
 ## Current release
 
-Version 0.2.0 — improved rendering cleanup, export invalidation when the project changes, clearer upload readiness, and responsive preview sizing.
+Version 0.3.0 — instant-first visuals, local fallback graphics, camera pan/zoom motion, caption overlays, synchronized audio-track start, and optional AI moving footage.
 
 No paid services or AI-generation credits are required to use the local editor. Google API access is subject to Google's own account, quota and policy requirements.
