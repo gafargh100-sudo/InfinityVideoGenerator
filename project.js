@@ -20,7 +20,10 @@
         title: $("title").value, script: script.value, format: $("format").value,
         duration: $("duration").value, description: $("description").value,
         sceneDurations: durations,
-        sceneTransitions: transitions
+        sceneTransitions: transitions,
+        musicVolume: $("musicVolume").value,
+        narrationVolume: $("narrationVolume").value,
+        generatedMusic: $("generatedMusic").checked
       }));
       $("projectStatus").textContent = "Project saved on this device.";
     } catch (_) {
@@ -39,6 +42,9 @@
       if (typeof saved.description === "string") $("description").value = saved.description;
       durations = Array.isArray(saved.sceneDurations) ? saved.sceneDurations : [];
       transitions = Array.isArray(saved.sceneTransitions) ? saved.sceneTransitions : [];
+      if (typeof saved.musicVolume === "string") $("musicVolume").value = saved.musicVolume;
+      if (typeof saved.narrationVolume === "string") $("narrationVolume").value = saved.narrationVolume;
+      if (typeof saved.generatedMusic === "boolean") $("generatedMusic").checked = saved.generatedMusic;
       $("projectStatus").textContent = "Saved project restored from this device.";
     } catch (_) {
       $("projectStatus").textContent = "Saved project could not be restored.";
@@ -143,7 +149,7 @@
 
   restore();
   render();
-  [ "title", "script", "format", "duration", "description" ].forEach(id => {
+  [ "title", "script", "format", "duration", "description", "musicVolume", "narrationVolume", "generatedMusic" ].forEach(id => {
     $(id).addEventListener("input", () => { render(); save(); });
     $(id).addEventListener("change", () => { render(); save(); });
   });
