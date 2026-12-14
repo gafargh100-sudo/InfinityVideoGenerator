@@ -1242,7 +1242,7 @@ populateVisualScenes();
 populateMovingScenes();
 setCanvas();
 updateCount();
-restoreProjectAssets().catch(() => { $("projectStatus").textContent = "Project draft restored; some saved media could not be reopened."; });
+restoreCachedVisuals().catch(() => { $("projectStatus").textContent = "Project draft restored; some saved visuals could not be reopened."; });
 
 /* Default end-to-end build: instant visuals, local motion graphics and browser rendering. */
 const buildToyotaVideoBtn = $("buildToyotaVideoBtn");
@@ -1259,10 +1259,10 @@ if (buildToyotaVideoBtn) {
       return;
     }
     buildToyotaVideoBtn.disabled = true;
-    setRenderStatus("Step 1 of 2: preparing the seven scene visuals…");
-    $("visualStatus").textContent = "Building with the instant workflow · reuse saved visuals, source licensed images, then create local graphics. No queue is used.";
+    setRenderStatus("Step 1 of 2: restoring your saved scene visuals…");
+    $("visualStatus").textContent = "Using the visuals already saved in this studio. No image queue will be started.";
     try {
-      await generateSelectedVisuals(true, false);
+      await restoreCachedVisuals();
       const missing = expectedScenes.map((_, i) => i).filter(i => !generatedImages.has(i));
       if (missing.length) {
         throw new Error("The instant visual pipeline could not prepare every scene. Missing scene(s): " + missing.map(i => i + 1).join(", ") + ". Your completed visuals remain saved on this device.");
