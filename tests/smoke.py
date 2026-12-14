@@ -86,3 +86,15 @@ assert 'id="narrationText" rows="7">Toyota just built a monster.' in html, "Fact
 assert 'id="script" rows="7">TOYOTA JUST BUILT A MONSTER!' in html, "Toyota scene caption starter missing."
 assert 'Toyota Global Newsroom:' in html and 'development targets' in html.lower(), "Toyota source links and development-target disclaimer missing."
 assert 'infinity-video-project-v2' in project_js, "Project storage migration missing."
+
+# AI moving footage generation and scene renderer.
+for control in ["agnesApiKey", "clearAgnesKeyBtn", "agnesFreePriceConfirmed", "videoScene", "videoDuration", "videoPrompt", "generateMovingSceneBtn", "generateAllMovingScenesBtn", "movingVideoPreview", "movingVideoStatus"]:
+    assert f'id="{control}"' in html, f"Missing moving-footage control: {control}"
+assert 'model: "agnes-video-2.5-flash"' in js, "Free-only Agnes video model missing."
+assert 'https://apihub.agnes-ai.com/v1/videos' in js, "Agnes video create endpoint missing."
+assert 'model_name=agnes-video-2.5-flash' in js, "Agnes video polling must include model_name."
+assert 'generatedVideos.set(index' in js and 'activeVideoElements.get(index)' in js, "Generated moving clips are not wired into scene rendering."
+assert 'videoWidth' in js and 'ctx.drawImage(image' in js, "Video frame drawing path missing."
+assert 'setVideoReady' in project_js and 'resetGeneratedMedia' in project_js, "Timeline does not track/invalidate generated moving scenes."
+assert 'localStorage.setItem("agnesApiKey"' not in js, "Agnes API key must never be stored in localStorage."
+assert "agnes-video-2.5-flash" in (ROOT / "docs/ai-moving-video.md").read_text(encoding="utf-8"), "AI video provider documentation missing."
