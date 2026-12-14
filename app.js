@@ -363,8 +363,8 @@ async function generateVisualFor(index, customPrompt) {
   const prompt = (customPrompt || makeVisualPrompt(getScenes()[index] || "", index)).trim();
   if (!prompt) throw new Error("Write a visual prompt first.");
   const shape = $("visualShape").value;
-  const dimensions = shape === "landscape" ? { width: 768, height: 512 } :
-    shape === "square" ? { width: 512, height: 512 } : { width: 512, height: 768 };
+  const dimensions = shape === "landscape" ? { width: 512, height: 320 } :
+    shape === "square" ? { width: 384, height: 384 } : { width: 320, height: 512 };
   $("visualStatus").textContent = "Submitting scene " + (index + 1) + " to the free community image queue…";
   const response = await fetch("https://aihorde.net/api/v2/generate/async", {
     method: "POST",
@@ -375,10 +375,10 @@ async function generateVisualFor(index, customPrompt) {
     },
     body: JSON.stringify({
       prompt,
-      params: { ...dimensions, steps: 20, n: 1, cfg_scale: 7, sampler_name: "k_euler_a" },
+      params: { ...dimensions, steps: 6, n: 1, cfg_scale: 5, sampler_name: "k_euler_a" },
       nsfw: false,
       censor_nsfw: true,
-      models: ["Realistic Vision", "Juggernaut XL", "Flux.1-Schnell fp8 (Compact)"],
+      models: ["Flux.1-Schnell fp8 (Compact)"],
       r2: true
     })
   });
