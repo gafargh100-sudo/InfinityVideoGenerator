@@ -8,6 +8,7 @@ Infinity Video Generator's moving-footage adapter calls the Agnes Video 2.5 Flas
 - Model: `agnes-video-2.5-flash` only
 - Polling: `https://apihub.agnes-ai.com/agnesapi?video_id={id}&model_name=agnes-video-2.5-flash`
 - Output: 720P; aspect ratio 16:9; one clip per scene; 4–12 seconds per clip.
+- Exterior scenes (0, 1, 4 and 6) can use up to five uploaded GR GT reference photos in `mode: reference`; engine, drivetrain and chassis scenes remain text-generated technical illustrations.
 - The app paces task creation to at most one request per minute for the free-key limit.
 - The app does not fall back to `agnes-video-2.5` or any other paid model.
 
@@ -31,7 +32,7 @@ The key is typed into a password field, held in page memory only, and never writ
 
 ## Request flow
 
-1. Submit `POST /v1/videos` with model `agnes-video-2.5-flash`, `mode: text`, `seconds`, `size: 720P`, `aspect_ratio: 16:9`, and one scene prompt.
+1. Submit `POST /v1/videos` with model `agnes-video-2.5-flash`, `seconds`, `size: 720P`, `aspect_ratio: 16:9`, and one scene prompt. Exterior scenes use `mode: reference` with up to five user-supplied image data URLs; other scenes use `mode: text`.
 2. Save the returned `video_id`.
 3. Poll with both `video_id` and `model_name=agnes-video-2.5-flash`.
 4. Stop on top-level `status=completed` or `status=failed`.
@@ -40,8 +41,10 @@ The key is typed into a password field, held in page memory only, and never writ
 
 ## Media and render notes
 
-- Generated moving scenes are AI interpretations of the GR GT concept, not authentic Toyota prototype footage.
-- The app uses a consistent prompt description across scenes but AI output may still vary in exact car details.
+- Generated moving scenes are AI interpretations based on supplied GR GT prototype reference photos, not authentic Toyota prototype footage.
+- Reference images are held in page memory only and are never saved to localStorage, the project, or GitHub. The app accepts up to five image files, each no larger than 4 MB.
+- Reference conditioning improves vehicle identity but cannot guarantee pixel-perfect fidelity; inspect every generated clip against the source photos.
+- Without uploaded references, all exterior footage remains an illustrative GR GT-inspired interpretation and must not be presented as the actual prototype.
 - Clips are held in browser memory for the current editing session. Export the finished video before closing or refreshing the tab.
 - Any scene text or order change clears generated scene media to prevent footage being attached to the wrong caption.
 - Generated footage can be combined with neural narration, the original ambient score, and burned-in scene captions.
@@ -49,6 +52,8 @@ The key is typed into a password field, held in page memory only, and never writ
 ## Acceptance tests
 
 - A valid free-only key can submit one 12-second text-to-video scene.
+- With one to five reference photos uploaded, exterior scenes submit in reference mode and technical cutaway scenes remain text-only.
+- Reference photos and the API key are not persisted to local storage.
 - The returned MP4 can be fetched and decoded in Chrome on Android.
 - A generated clip is visibly moving when the scene is rendered.
 - Scene audio (when present), narration, and music are included in the final MediaRecorder output.
