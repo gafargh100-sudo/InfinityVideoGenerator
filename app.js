@@ -352,7 +352,7 @@ $("generateAllVisualsBtn").addEventListener("click", () => generateSelectedVisua
 
 
 $("format").addEventListener("change", () => { markProjectChanged(); setCanvas(); });
-["title", "script", "duration", "description", "privacy", "kids"].forEach(id => {
+["title", "script", "duration", "description", "privacy", "kids", "musicVolume", "narrationVolume", "generatedMusic"].forEach(id => {
   $(id).addEventListener("input", markProjectChanged);
   $(id).addEventListener("change", markProjectChanged);
 });
