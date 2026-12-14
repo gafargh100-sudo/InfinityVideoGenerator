@@ -1329,7 +1329,7 @@ $("generateMovingSceneBtn").addEventListener("click", () => generateMovingScenes
 $("generateAllMovingScenesBtn").addEventListener("click", () => generateMovingScenes(true));
 
 
-$("format").addEventListener("change", () => { markProjectChanged(); setCanvas(); });
+$("format").addEventListener("change", () => { if ($("format").value === "9:16") $("visualShape").value = "portrait"; markProjectChanged(); setCanvas(); });
 ["title", "script", "duration", "description", "privacy", "kids", "musicVolume", "narrationVolume", "generatedMusic", "narrationText"].forEach(id => {
   $(id).addEventListener("input", markProjectChanged);
   $(id).addEventListener("change", markProjectChanged);
