@@ -57,12 +57,12 @@ async function readCachedVisual(key) {
     request.onerror = () => resolve(null);
   });
 }
-async function saveCachedVisual(key, blob, model) {
+async function saveCachedVisual(key, blob, model, attribution) {
   const db = await openVisualCache();
   if (!db || !blob) return false;
   return new Promise(resolve => {
     const tx = db.transaction(VISUAL_CACHE_STORE, "readwrite");
-    tx.objectStore(VISUAL_CACHE_STORE).put({ key, blob, model: model || "AI Horde", savedAt: Date.now() });
+    tx.objectStore(VISUAL_CACHE_STORE).put({ key, blob, model: model || "AI Horde", attribution: attribution || null, savedAt: Date.now() });
     tx.oncomplete = () => resolve(true);
     tx.onerror = () => resolve(false);
   });
@@ -651,7 +651,7 @@ function openVisualCache() {
   return visualCacheDbPromise;
 }
 function visualCacheKey(prompt, shape) {
-  return shape + "::" + prompt.trim().replace(/\\s+/g, " ");
+  return shape + "::" + prompt.trim().replace(/\s+/g, " ");
 }
 async function readCachedVisual(key) {
   const db = await openVisualCache();
@@ -1134,7 +1134,7 @@ async function generateVisualFor(index, customPrompt) {
 
 function visualSearchTerms(scene) {
   const title = $("title").value || "";
-  return (title + " " + scene).replace(/[^a-z0-9 ]/gi," ").split(/\\s+/).filter(w=>w.length>2).slice(0,12).join(" ");
+  return (title + " " + scene).replace(/[^a-z0-9 ]/gi," ").split(/\s+/).filter(w=>w.length>2).slice(0,12).join(" ");
 }
 async function findCommonsVisual(scene) {
   const q = visualSearchTerms(scene);
@@ -1147,7 +1147,7 @@ async function findCommonsVisual(scene) {
   const allowed = pages.map(p => ({page:p, info:p.imageinfo && p.imageinfo[0]})).filter(x => {
     const m=x.info && x.info.extmetadata || {};
     const license=((m.LicenseShortName && m.LicenseShortName.value)||"").toLowerCase();
-    return x.info && x.info.thumburl && (license.includes("creative commons") || license.includes("public domain") || license==="cc0");
+    return x.info && x.info.thumburl && (license.includes("creative commons") || license.includes("public domain") || /^cc\\b/.test(license) || license==="cc0");
   });
   for (const item of allowed) {
     const info=item.info, meta=info.extmetadata||{};
@@ -1184,7 +1184,7 @@ async function makeLocalSceneGraphic(scene,index) {
   g.restore();
   g.fillStyle="#f1c76b";g.fillRect(w*.09,h*.78,w*.16,6);
   g.fillStyle="#f4f7fc";g.font="700 "+Math.round(w*.045)+"px Arial";
-  const words=scene.split(/\\s+/); let line="", y=h*.84;
+  const words=scene.split(/\s+/); let line="", y=h*.84;
   for(const word of words){const test=line?line+" "+word:word;if(g.measureText(test).width>w*.82){g.fillText(line,w*.09,y);y+=w*.06;line=word;}else line=test;}
   if(line)g.fillText(line,w*.09,y);
   g.fillStyle="#a8c2e4";g.font="18px monospace";g.fillText("INFINITY • ORIGINAL LOCAL GRAPHIC",w*.09,h*.95);
@@ -1195,7 +1195,7 @@ async function installVisualAsset(index, blob, model, prompt, attribution) {
   await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=url;});
   generatedImages.set(index,image); generatedVisualUrls.push(url);
   if(window.InfinityProject) window.InfinityProject.setVisualReady(index);
-  await saveCachedVisual(visualCacheKey(prompt,$("visualShape").value),blob,model);
+  await saveCachedVisual(visualCacheKey(prompt,$("visualShape").value),blob,model,attribution);
   if(attribution) await saveProjectAsset("visual-credit-"+index,new Blob([JSON.stringify(attribution)],{type:"application/json"}),{...attribution,scene:index});
   const credit=$("visualCredit");
   if(credit) credit.textContent = attribution ? ("Scene "+(index+1)+" source: "+attribution.title+" · "+attribution.artist+" · "+attribution.license+". Source page: "+attribution.source) : (model==="Infinity Local Graphics" ? "Scene "+(index+1)+": original graphic created locally by Infinity Studio." : "Scene "+(index+1)+": "+model+".");
