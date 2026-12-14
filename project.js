@@ -175,7 +175,7 @@
     getSceneDurations: () => durations.slice(),
     getSceneTransitions: () => transitions.slice(),
     setVisualReady: index => { visualReady[index] = true; render(); },
-    setVideoReady: index => { videoReady[index] = true; render(); },
+    setVideoReady: (index, ready = true) => { videoReady[index] = Boolean(ready); render(); },
     setSceneDuration: (index, seconds) => { durations[index] = Number(seconds) || durations[index]; save(); render(); updateTotal(); },
     resetGeneratedMedia: () => { visualReady = []; videoReady = []; render(); },
     getTotalDuration: () => durations.reduce((sum, value) => sum + (Number(value) || 0), 0),
