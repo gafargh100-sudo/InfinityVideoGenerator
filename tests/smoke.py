@@ -105,3 +105,6 @@ assert "setSceneDuration" in js and "setSceneDuration" in project_js, "Generated
 assert 'id="finalVideoPreview"' in html, "Final video review player missing."
 assert 'finalVideoPreview").src = videoUrl' in js, "Rendered video is not shown for creator review."
 assert 'finalVideoPreview").removeAttribute("src")' in js, "Final review player is not cleared when export becomes stale."
+
+assert "list price is $0.025/sec" in html, "Agnes Flash list-price warning is missing."
+assert "no paid credits or payment method" in html, "Zero-spend account guardrail is missing."
