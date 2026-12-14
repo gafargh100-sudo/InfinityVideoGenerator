@@ -287,6 +287,10 @@ function updateCount() {
 
 function markProjectChanged() {
   clearExport();
+  if (window.InfinityWorkflow && videoBlob) {
+    window.InfinityWorkflow.setStage("review", "review", "The project changed after rendering. Rebuild and review the new export.");
+    window.InfinityWorkflow.setStage("publish", "pending", "Publishing is locked until the updated export is reviewed and approved.");
+  }
   if (!rendering) $("renderStatus").textContent = "Project changed. Preview and render again before uploading.";
 }
 
@@ -1378,7 +1382,10 @@ if (buildToyotaVideoBtn) {
       $("visualStatus").textContent = "Instant visual workflow complete · " + expectedScenes.length + "/" + expectedScenes.length + " scenes. No AI image queue was used.";
       if (window.InfinityWorkflow) window.InfinityWorkflow.setStage("review", "active", "Render is ready. Watch the full video and approve only after checking it.");
     } catch (error) {
-      if (window.InfinityWorkflow) window.InfinityWorkflow.setStage("visuals", "error", error.message);
+      if (window.InfinityWorkflow) {
+        const visualStageFailed = !expectedScenes.every((_, i) => generatedImages.has(i));
+        window.InfinityWorkflow.setStage(visualStageFailed ? "visuals" : "render", "error", error.message);
+      }
       $("visualStatus").textContent = "Toyota build stopped: " + error.message;
     } finally {
       buildToyotaVideoBtn.disabled = false;
