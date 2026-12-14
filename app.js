@@ -310,10 +310,22 @@ $("generateNeuralNarrationBtn").addEventListener("click", async () => {
   }
 });
 
-function makeVisualPrompt(scene) {
+function makeVisualPrompt(scene, index = 0) {
   const title = $("title").value.toLowerCase();
-  const subject = title.includes("toyota") ? "A realistic Toyota GR GT-inspired high-performance sports car concept, " : "A realistic automotive editorial scene, ";
-  return subject + "cinematic photorealistic image illustrating: " + scene + ". Premium automotive campaign photography, believable engineering details, dramatic but natural lighting, carefully composed camera angle, realistic materials, crisp subject, no text, no watermark, no logos.";
+  if (!title.includes("toyota")) {
+    return "Cinematic photorealistic automotive editorial image illustrating: " + scene + ". Premium campaign photography, believable engineering details, dramatic natural lighting, realistic materials, crisp composition, no text, no watermark.";
+  }
+  const car = "The same fictional graphite-silver GR GT-inspired prototype sports coupe in every exterior image: long low bonnet, cab-rear proportions, low roof, wide muscular fenders, deep front air intakes, sculpted aerodynamic sides, broad rear haunches, premium restrained design, dark graphite metallic paint, black wheels. Do not add Toyota badges or logos; this is an illustrative AI concept, not documentary photography of the real prototype. ";
+  const shots = [
+    "A dramatic front three-quarter hero reveal of the coupe emerging from a dark motorsport design studio, low camera, a narrow strip of cool light tracing the bonnet and front fender, cinematic negative space.",
+    "A clean side-profile and front-three-quarter automotive design study of the same coupe on a dark studio turntable, showing its long bonnet, low roof and wide stance, premium controlled reflections.",
+    "A photorealistic technical visualization of a four-litre twin-turbo V8 engine on a dark engineering workbench, visible turbochargers, intake plumbing and precision machined metal, dramatic macro lighting; no car body in frame.",
+    "A technical CGI visualization of a rear transaxle assembly with an integrated electric motor and eight-speed gearbox, exposed gears and machined alloy housings, clean engineering studio, clearly illustrative.",
+    "The same graphite-silver prototype coupe accelerating on a closed proving-ground race circuit, low tracking camera near the front wheel, motion blur in the background only, safe controlled test environment, no public road.",
+    "A beautifully lit all-aluminium vehicle spaceframe and suspension mounting structure in a modern engineering laboratory, realistic brushed metal, precise joints and structural detail, no unsupported carbon-fibre claims.",
+    "The same graphite-silver prototype coupe parked at the edge of a race circuit at golden hour, front three-quarter hero composition, dramatic sky, subtle track atmosphere, premium final reveal."
+  ];
+  return car + (shots[index] || ("A cinematic automotive editorial image illustrating: " + scene)) + " Photorealistic premium automotive photography, physically plausible proportions and materials, crisp detail, cinematic but believable lighting, no text, no watermark, no people, no extra wheels.";
 }
 
 function populateVisualScenes() {
