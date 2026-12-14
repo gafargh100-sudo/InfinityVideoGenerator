@@ -12,3 +12,23 @@
 
 .video-studio{border-color:rgba(104,171,245,.3)}.moving-video{display:block;width:100%;max-height:480px;margin:14px 0;background:#050d1b;border-radius:12px}.video-studio .actions button{flex:1}.video-studio textarea{min-height:110px}.video-studio .approval-check{margin-top:16px}
 .final-video-preview{display:block;width:100%;max-height:520px;margin:14px 0;background:#050d1b;border-radius:12px}
+
+/* Agentic-style production workflow */
+.workflow-panel { margin-top: 18px; }
+.workflow-track { height: 7px; background: rgba(148, 173, 205, .16); border-radius: 99px; overflow: hidden; margin: 18px 0; }
+.workflow-progress { height: 100%; width: 0; background: linear-gradient(90deg, #6ca8ff, #f1c76b); border-radius: inherit; transition: width .25s ease; }
+.workflow-stages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.workflow-step { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 13px; border: 1px solid rgba(148, 173, 205, .18); border-radius: 12px; background: rgba(7, 21, 47, .42); }
+.workflow-number { display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; border-radius: 10px; background: rgba(148, 173, 205, .13); color: #c6d8ef; font-size: 12px; font-weight: 800; }
+.workflow-copy { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.workflow-copy strong { font-size: 13px; color: #f4f7fc; }
+.workflow-copy small { color: #a8bad2; font-size: 11px; line-height: 1.4; }
+.workflow-state { flex: 0 0 auto; font-size: 10px; color: #a8bad2; border: 1px solid rgba(148,173,205,.22); border-radius: 99px; padding: 5px 8px; }
+.workflow-step.state-active { border-color: rgba(108,168,255,.65); background: rgba(40,91,157,.17); }
+.workflow-step.state-active .workflow-state { color: #a9ceff; border-color: rgba(108,168,255,.55); }
+.workflow-step.state-done { border-color: rgba(100,190,145,.38); }
+.workflow-step.state-done .workflow-number { background: rgba(70,160,115,.2); color: #a5e4bf; }
+.workflow-step.state-done .workflow-state { color: #a5e4bf; }
+.workflow-step.state-error { border-color: rgba(235,112,112,.6); }
+.workflow-step.state-error .workflow-state { color: #ffaaaa; }
+@media (max-width: 640px) { .workflow-stages { grid-template-columns: 1fr; } .workflow-step { padding: 11px; } }

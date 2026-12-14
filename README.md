@@ -4,9 +4,16 @@ A free, mobile-first browser studio for Africa Auto Sense. It creates motion-gra
 
 **Live studio:** https://gafargh100-sudo.github.io/InfinityVideoGenerator/
 
+## Production workflow
+
+The production dashboard follows a staged sequence inspired by agentic YouTube studios: brief and source review → scene visuals → narration and soundtrack → render → creator review → YouTube upload. It is adapted for this static GitHub Pages application: scene rendering remains in the browser, image assets follow the saved-library → openly licensed source → local fallback policy, and YouTube upload remains behind explicit approval.
+
+This does **not** copy YAAS source code or add its Python/Gemini research agents, automatic fact-checking, trend discovery, Edge TTS, MoviePy/MP4 rendering, or unattended publishing. Research and fact verification are creator-led in this version.
+
 ## What it does
 
 - Turns each non-empty script line into a scene.
+- Shows a staged production workflow from brief/source review through visuals, audio, local rendering, creator approval and YouTube publishing.
 - Supports vertical 9:16, landscape 16:9 and square 1:1 layouts.
 - Lets you add your own still images and an optional audio track.
 - Adds cinematic zoom and pan motion, scene captions, transitions and Africa Auto Sense branding.

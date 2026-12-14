@@ -286,7 +286,12 @@ function updateCount() {
 }
 
 function markProjectChanged() {
+  const hadRenderedVideo = Boolean(videoBlob);
   clearExport();
+  if (window.InfinityWorkflow && hadRenderedVideo) {
+    window.InfinityWorkflow.setStage("review", "review", "The project changed after rendering. Rebuild and review the new export.");
+    window.InfinityWorkflow.setStage("publish", "pending", "Publishing is locked until the updated export is reviewed and approved.");
+  }
   if (!rendering) $("renderStatus").textContent = "Project changed. Preview and render again before uploading.";
 }
 
@@ -1012,6 +1017,7 @@ async function renderVideo() {
   }
 
   rendering = true;
+  if (window.InfinityWorkflow) window.InfinityWorkflow.setStage("render", "active", "Rendering scenes, motion, captions and available audio on this device.");
   clearExport();
   $("renderBtn").disabled = true;
   $("previewBtn").disabled = true;
@@ -1175,12 +1181,17 @@ async function renderVideo() {
     $("approveVideoBtn").disabled = false;
     $("approvalStatus").textContent = "Render ready. Watch the complete video, check its facts and sources, then approve this exact version.";
     setRenderStatus("Render complete · " + (videoBlob.size / 1048576).toFixed(1) + " MB WebM. Review is required before upload.");
+    if (window.InfinityWorkflow) {
+      window.InfinityWorkflow.setStage("render", "done", "Video export created and saved locally as WebM.");
+      window.InfinityWorkflow.setStage("review", "active", "Watch the full export, verify claims, media rights, captions and sound.");
+    }
   } catch (error) {
     if (recorder && recorder.state !== "inactive") {
       try { recorder.stop(); } catch (_) {}
     }
     clearExport();
     setRenderStatus("Render error: " + error.message);
+    if (window.InfinityWorkflow) window.InfinityWorkflow.setStage("render", "error", error.message);
   } finally {
     audioElements.forEach(element => { element.pause(); element.src = ""; });
     renderVideoElements.forEach(element => { element.pause(); element.src = ""; });
@@ -1242,6 +1253,7 @@ async function uploadYouTube() {
   if (!window.confirm("Final check: do you approve uploading this exact video to your connected YouTube channel with the selected visibility: " + $("privacy").value.toUpperCase() + "?")) return;
   $("uploadBtn").disabled = true;
   $("uploadStatus").textContent = "Starting YouTube upload…";
+  if (window.InfinityWorkflow) window.InfinityWorkflow.setStage("publish", "active", "Uploading the creator-approved render to the connected channel.");
 
   try {
     const metadata = {
@@ -1289,8 +1301,10 @@ async function uploadYouTube() {
     if (!upload.ok) throw new Error(result.error && result.error.message ? result.error.message : "Upload failed (" + upload.status + ").");
 
     $("uploadStatus").textContent = "YouTube accepted the upload. Video ID: " + result.id + " · https://youtu.be/" + result.id + " · Processing may continue on YouTube.";
+    if (window.InfinityWorkflow) window.InfinityWorkflow.setStage("publish", "done", "YouTube accepted the upload. Video ID: " + result.id);
   } catch (error) {
     $("uploadStatus").textContent = "Upload error: " + error.message;
+    if (window.InfinityWorkflow) window.InfinityWorkflow.setStage("publish", "error", error.message);
   } finally {
     $("uploadBtn").disabled = !accessToken || !videoBlob || approvedVideoBlob !== videoBlob;
   }
@@ -1298,6 +1312,7 @@ async function uploadYouTube() {
 
 $("reviewConfirmed").addEventListener("change", () => {
   $("approveVideoBtn").disabled = !videoBlob || !$("reviewConfirmed").checked;
+  if (window.InfinityWorkflow && $("reviewConfirmed").checked) window.InfinityWorkflow.setStage("review", "ready", "Review checkbox selected. Press Approve after watching the complete export.");
 });
 $("approveVideoBtn").addEventListener("click", () => {
   if (!videoBlob || !$("reviewConfirmed").checked) {
@@ -1306,6 +1321,10 @@ $("approveVideoBtn").addEventListener("click", () => {
   }
   approvedVideoBlob = videoBlob;
   $("approvalStatus").textContent = "Approved for upload · this approval is tied to the current rendered video.";
+  if (window.InfinityWorkflow) {
+    window.InfinityWorkflow.setStage("review", "done", "Creator approved this exact render.");
+    window.InfinityWorkflow.setStage("publish", "ready", "Connect YouTube and confirm visibility before uploading.");
+  }
   $("uploadBtn").disabled = !accessToken;
   $("uploadStatus").textContent = accessToken ? "Approved video ready. Press Publish and confirm once more." : "Approved. Connect your YouTube channel when ready to publish.";
 });
@@ -1335,6 +1354,12 @@ if (buildToyotaVideoBtn) {
       return;
     }
     buildToyotaVideoBtn.disabled = true;
+    if (window.InfinityWorkflow) {
+      window.InfinityWorkflow.begin();
+      window.InfinityWorkflow.setStage("brief", "done", "Using your current title and " + expectedScenes.length + " scene/script beats. Verify claims and sources before approval.");
+      window.InfinityWorkflow.setStage("visuals", "active", "Checking saved scene assets, licensed online photos and permitted local fallbacks.");
+      window.InfinityWorkflow.setStage("audio", "active", "Checking narration and optional soundtrack inputs.");
+    }
     setRenderStatus("Step 1 of 2: restoring your saved scene visuals…");
     $("visualStatus").textContent = "Using the visuals already saved in this studio. No image queue will be started.";
     try {
@@ -1343,6 +1368,12 @@ if (buildToyotaVideoBtn) {
       if (missing.length) {
         throw new Error("The instant visual pipeline could not prepare every scene. Missing scene(s): " + missing.map(i => i + 1).join(", ") + ". Your completed visuals remain saved on this device.");
       }
+      if (window.InfinityWorkflow) {
+        window.InfinityWorkflow.setStage("visuals", "done", "All " + expectedScenes.length + " scene visuals are ready.");
+        const hasVoice = Boolean(narrationAudioFile);
+        const hasMusic = Boolean(audioFile || $("generatedMusic").checked);
+        window.InfinityWorkflow.setStage("audio", hasVoice || hasMusic ? "done" : "optional", hasVoice ? "Narration is attached." : hasMusic ? "Soundtrack is attached; no narration track was supplied." : "No audio track supplied; narration and music are optional.");
+      }
       setRenderStatus("Step 2 of 2: all " + expectedScenes.length + " visuals are ready. Rendering video locally…");
       await renderVideo();
       if (!videoBlob || !videoBlob.size) {
@@ -1350,7 +1381,12 @@ if (buildToyotaVideoBtn) {
       }
       setRenderStatus("Toyota video built successfully · " + (videoBlob.size / 1048576).toFixed(1) + " MB WebM. Watch it, then download. YouTube remains locked until your approval.");
       $("visualStatus").textContent = "Instant visual workflow complete · " + expectedScenes.length + "/" + expectedScenes.length + " scenes. No AI image queue was used.";
+      if (window.InfinityWorkflow) window.InfinityWorkflow.setStage("review", "active", "Render is ready. Watch the full video and approve only after checking it.");
     } catch (error) {
+      if (window.InfinityWorkflow) {
+        const visualStageFailed = !expectedScenes.every((_, i) => generatedImages.has(i));
+        window.InfinityWorkflow.setStage(visualStageFailed ? "visuals" : "render", "error", error.message);
+      }
       $("visualStatus").textContent = "Toyota build stopped: " + error.message;
     } finally {
       buildToyotaVideoBtn.disabled = false;
