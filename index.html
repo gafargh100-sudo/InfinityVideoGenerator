@@ -20,6 +20,7 @@ Follow Africa Auto Sense for more automotive stories.</textarea></label>
 <div class="two"><label>Available English voice<select id="voiceSelect"><option value="">Loading device voices…</option></select></label><label>Speaking rate<select id="voiceRate"><option value="0.85">Slow · 0.85×</option><option value="0.95" selected>Natural · 0.95×</option><option value="1">Normal · 1×</option><option value="1.1">Fast · 1.1×</option></select></label></div>
 <div class="actions"><button class="secondary" id="speakBtn" type="button">Preview narration</button><button class="secondary" id="stopSpeakBtn" type="button">Stop voice</button></div>
 <label>Recorded narration track (optional)<input id="narrationAudio" type="file" accept="audio/*"><small class="hint">Add an MP3, WAV or other browser-supported audio recording to include spoken narration in the final render.</small></label>
+<div class="two"><label>Voice volume <input id="narrationVolume" type="range" min="0" max="100" value="90"></label><label>Music volume <input id="musicVolume" type="range" min="0" max="100" value="35"></label></div>
 <label class="music-toggle"><input id="generatedMusic" type="checkbox" checked> Generate an original ambient soundtrack during rendering</label>
 <p id="audioStatus" class="status" aria-live="polite">Waiting for audio setup.</p></section>
 <section class="panel visual-studio"><div class="section-head"><div><p class="eyebrow">05 / AI VISUAL GENERATION</p><h2>Generate scene visuals</h2></div><span class="tag">FREE COMMUNITY AI</span></div>
