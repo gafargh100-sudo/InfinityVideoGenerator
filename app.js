@@ -106,6 +106,59 @@ function dimensions() {
   return [720, 1280];
 }
 
+const FINAL_RENDER_KEY = "final-render-toyota-gr-gt-v1";
+function projectRenderSignature() {
+  return ($("title").value || "") + "\n" + ($("script").value || "");
+}
+async function saveFinalRender(blob) {
+  const db = await openVisualCache();
+  if (!db) return false;
+  return new Promise(resolve => {
+    const tx = db.transaction(VISUAL_CACHE_STORE, "readwrite");
+    tx.objectStore(VISUAL_CACHE_STORE).put({
+      key: FINAL_RENDER_KEY, blob, title: $("title").value || "Toyota GR GT",
+      signature: projectRenderSignature(), savedAt: Date.now()
+    });
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => resolve(false);
+    tx.onabort = () => resolve(false);
+  });
+}
+function showToyotaFinalRender(blob, saved = false) {
+  if (!blob || !blob.size) return;
+  if (videoUrl) URL.revokeObjectURL(videoUrl);
+  videoBlob = blob;
+  videoUrl = URL.createObjectURL(blob);
+  const player = $("toyotaFinalPlayer");
+  const link = $("toyotaDownloadVideo");
+  if (player) { player.src = videoUrl; player.load(); }
+  if (link) {
+    link.href = videoUrl;
+    link.download = "toyota-gr-gt-africa-auto-sense.webm";
+    link.style.display = "inline-flex";
+    link.textContent = "Download Toyota Video · " + (blob.size / 1048576).toFixed(1) + " MB";
+  }
+  $("toyotaFileStatus").textContent = (saved ? "Restored saved render" : "Video ready") + " · " + (blob.size / 1048576).toFixed(1) + " MB WebM · stored on this device.";
+}
+async function restoreFinalRender() {
+  const db = await openVisualCache();
+  if (!db) return;
+  const record = await new Promise(resolve => {
+    const request = db.transaction(VISUAL_CACHE_STORE, "readonly").objectStore(VISUAL_CACHE_STORE).get(FINAL_RENDER_KEY);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => resolve(null);
+  });
+  if (record && record.blob && record.signature === projectRenderSignature()) {
+    showToyotaFinalRender(record.blob, true);
+    $("finalVideoPreview").src = videoUrl;
+    $("finalVideoPreview").classList.remove("hidden");
+    $("download").href = videoUrl;
+    $("download").classList.remove("hidden");
+    $("approveVideoBtn").disabled = false;
+    $("approvalStatus").textContent = "Saved render restored. Watch it and confirm your review before approving.";
+    setRenderStatus("Saved Toyota video restored · " + (record.blob.size / 1048576).toFixed(1) + " MB WebM. Watch and download below.");
+  }
+}
 function clearExport() {
   videoBlob = null;
   approvedVideoBlob = null;
@@ -1089,6 +1142,12 @@ async function renderVideo() {
     if (!videoBlob.size) throw new Error("The browser returned an empty video. Try rendering again.");
 
     videoUrl = URL.createObjectURL(videoBlob);
+    showToyotaFinalRender(videoBlob, false);
+    saveFinalRender(videoBlob).then(ok => {
+      if ($("toyotaFileStatus")) $("toyotaFileStatus").textContent = ok
+        ? "Video saved on this device · " + (videoBlob.size / 1048576).toFixed(1) + " MB WebM. You can reopen this page on this device to watch or download it."
+        : "Video ready for download now. Browser storage could not save a backup, so download it before closing this page.";
+    });
     $("download").href = videoUrl;
     $("download").download = ($("title").value || "infinity-video")
       .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".webm";
@@ -1243,6 +1302,7 @@ populateMovingScenes();
 setCanvas();
 updateCount();
 restoreCachedVisuals().catch(() => { $("projectStatus").textContent = "Project draft restored; some saved visuals could not be reopened."; });
+restoreFinalRender().catch(() => { if ($("toyotaFileStatus")) $("toyotaFileStatus").textContent = "Could not restore the saved video. If it is still open in this tab, use Download Toyota Video."; });
 
 /* Default end-to-end build: instant visuals, local motion graphics and browser rendering. */
 const buildToyotaVideoBtn = $("buildToyotaVideoBtn");
