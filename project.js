@@ -29,8 +29,6 @@
         neuralVoice: $("neuralVoice").value,
         voiceRate: $("voiceRate").value,
         videoDuration: $("videoDuration").value,
-        videoScene: $("videoScene").value,
-        videoPrompt: $("videoPrompt").value,
         privacy: $("privacy").value,
         kids: $("kids").value
       }));
@@ -58,8 +56,6 @@
       if (typeof saved.neuralVoice === "string") $("neuralVoice").value = saved.neuralVoice;
       if (typeof saved.voiceRate === "string") $("voiceRate").value = saved.voiceRate;
       if (typeof saved.videoDuration === "string") $("videoDuration").value = saved.videoDuration;
-      if (typeof saved.videoScene === "string") $("videoScene").value = saved.videoScene;
-      if (typeof saved.videoPrompt === "string") $("videoPrompt").value = saved.videoPrompt;
       if (typeof saved.privacy === "string") $("privacy").value = saved.privacy;
       if (typeof saved.kids === "string") $("kids").value = saved.kids;
       $("projectStatus").textContent = "Saved project restored from this device.";
@@ -168,7 +164,7 @@
 
   restore();
   render();
-  [ "title", "script", "format", "duration", "description", "musicVolume", "narrationVolume", "generatedMusic", "narrationText", "neuralVoice", "voiceRate", "videoDuration", "videoScene", "videoPrompt", "privacy", "kids" ].forEach(id => {
+  [ "title", "script", "format", "duration", "description", "musicVolume", "narrationVolume", "generatedMusic", "narrationText", "neuralVoice", "voiceRate", "videoDuration", "privacy", "kids" ].forEach(id => {
     $(id).addEventListener("input", () => { render(); save(); });
     $(id).addEventListener("change", () => { render(); save(); });
   });
