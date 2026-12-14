@@ -1027,3 +1027,37 @@ populateVisualScenes();
 populateMovingScenes();
 setCanvas();
 updateCount();
+
+/* Free end-to-end build: AI stills from the community queue, then local studio rendering. */
+const buildToyotaVideoBtn = $("buildToyotaVideoBtn");
+if (buildToyotaVideoBtn) {
+  buildToyotaVideoBtn.addEventListener("click", async () => {
+    if (visualBusy || movingVideoBusy || rendering) return;
+    const expectedScenes = getScenes();
+    if (!expectedScenes.length) {
+      $("visualStatus").textContent = "Add the Toyota scene script before building.";
+      return;
+    }
+    buildToyotaVideoBtn.disabled = true;
+    $("visualStatus").textContent = "Starting the free Toyota build · generating AI scene images one at a time…";
+    try {
+      await generateSelectedVisuals(true);
+      const missing = expectedScenes.map((_, i) => i).filter(i => !generatedImages.has(i));
+      if (missing.length) {
+        throw new Error("The free image queue did not return all scenes. Missing scene(s): " + missing.map(i => i + 1).join(", ") + ". Retry the build; completed images remain available in this tab.");
+      }
+      $("renderStatus").textContent = "All " + expectedScenes.length + " AI scene images are ready. Rendering the finished Toyota video locally…";
+      await renderVideo();
+      if (!videoBlob || !videoBlob.size) {
+        throw new Error($("renderStatus").textContent || "The local video render did not finish.");
+      }
+      $("renderStatus").textContent = "Toyota video built successfully · " + (videoBlob.size / 1048576).toFixed(1) + " MB WebM. Watch it, then download. YouTube remains locked until your approval.";
+      $("visualStatus").textContent = "Toyota scene visuals complete · " + expectedScenes.length + "/" + expectedScenes.length + ".";
+    } catch (error) {
+      $("visualStatus").textContent = "Toyota build stopped: " + error.message;
+    } finally {
+      buildToyotaVideoBtn.disabled = false;
+    }
+  });
+}
+
